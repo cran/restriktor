@@ -1,21 +1,39 @@
 conTest_ceq.conRLM <- function(object, test = "F", boot = "no", 
                                R = 9999, p.distr = rnorm,  
-                               parallel = "no", ncpus = 1L, cl = NULL, 
                                seed = 1234, verbose = FALSE, ...) {
+  # the arguments 'parallel', 'ncpus' and 'cl' have been removed: warn and
+  # call again without them (see con_parallel.R)
+  .mc_par <- con_strip_parallel_args(match.call())
+  if (!is.null(.mc_par)) return(eval(.mc_par, parent.frame()))
   
   if (!inherits(object, "conRLM")) {
     stop("object must be of class conRLM.")
   }
   
+  # check boot method ("residual" is an alias for "model.based") and the
+  # number of bootstrap draws
+  boot <- con_test_boot(boot)
+  if (boot != "no") {
+    con_test_check_R(R)
+  }
+  
   test <- tolower(test)
-  stopifnot(test %in% c("f","wald","score"))
+  if (!(test %in% c("default", "f","wald","score"))) {
+    stop("restriktor ERROR: test ", sQuote(test), " unknown. Choose F, Wald or score.",
+         call. = FALSE)
+  }
   
   model.org <- object$model.org
   y <- as.matrix(object$model.org$model[, attr(object$model.org$terms, "response")])
   # model matrix
   X <- model.matrix(object)[,,drop = FALSE]
+  # original model call (evaluated in the environment of the model formula)
+  call.org <- con_rlm_test_call_args(model.org)
   # tukey's bisquare tuning constant
-  cc <- model.org$call[["c"]]
+  cc <- call.org[["c"]]
+  # the robust test statistics are computed on the weighted data (inverse-
+  # variance weights) or with case weights (wt.method = "case")
+  rw <- con_rlm_test_weights(X, y, model.org$weights, call.org$wt.method)
   # coefficients under equality restriktions
   b.eqrestr <- object$b.restr
   # unrestrikted coefficients
@@ -39,8 +57,9 @@ conTest_ceq.conRLM <- function(object, test = "F", boot = "no",
     
     # here we perform the usual Wald/F test...
     if (test == "f") {
-      F.out <- robustFm(x         = X, 
-                        y         = y, 
+      F.out <- robustFm(x         = rw$x, 
+                        y         = rw$y,
+                        w         = rw$w, 
                         b.unrestr = b.unrestr, 
                         b.eqrestr = b.eqrestr, 
                         b.restr   = b.unrestr, 
@@ -58,8 +77,9 @@ conTest_ceq.conRLM <- function(object, test = "F", boot = "no",
       OUT$b.restr <- object$b.restr
       OUT$b.unrestr <- object$b.unrestr
     } else if (test == "score") {
-      Score.out <- robustScores(x         = X, 
-                                y         = y, 
+      Score.out <- robustScores(x         = rw$x, 
+                                y         = rw$y,
+                                w         = rw$w, 
                                 b.eqrestr = b.eqrestr, 
                                 b.restr   = b.unrestr, 
                                 b.unrestr = b.unrestr,
@@ -75,8 +95,9 @@ conTest_ceq.conRLM <- function(object, test = "F", boot = "no",
       OUT$b.restr <- object$b.restr
       OUT$b.unrestr <- object$b.unrestr
     } else if (test == "wald") {  
-      Wald.out <- robustWald(x         = X, 
-                             y         = y,
+      Wald.out <- robustWald(x         = rw$x, 
+                             y         = rw$y,
+                             w         = rw$w,
                              b.eqrestr = b.eqrestr, 
                              b.restr   = b.unrestr, 
                              b.unrestr = b.unrestr,
@@ -92,7 +113,7 @@ conTest_ceq.conRLM <- function(object, test = "F", boot = "no",
     } else {
       stop("restriktor ERROR: test ", sQuote(test), " not (yet) implemented.")
     }
-  } else if (nrow(Amat != meq)) {
+  } else if (nrow(Amat) != meq) {
     stop("test not applicable with inequality constraints.")
   } else if (length(CON$ceq.nonlinear.idx) > 0L ||
              length(CON$cin.nonlinear.idx) > 0L) {
@@ -118,9 +139,6 @@ conTest_ceq.conRLM <- function(object, test = "F", boot = "no",
                                              test     = test, 
                                              R        = R, 
                                              p.distr  = p.distr,
-                                             parallel = parallel,
-                                             ncpus    = ncpus, 
-                                             cl       = cl,
                                              seed     = seed, 
                                              verbose  = verbose)
   } else if (boot == "model.based") {
@@ -129,9 +147,6 @@ conTest_ceq.conRLM <- function(object, test = "F", boot = "no",
                                               type     = "A", 
                                               test     = test, 
                                               R        = R, 
-                                              parallel = parallel, 
-                                              ncpus    = ncpus, 
-                                              cl       = cl, 
                                               seed     = seed, 
                                               verbose  = verbose)
   } 

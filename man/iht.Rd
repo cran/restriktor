@@ -11,22 +11,20 @@ restricted hypotheses for linear models.
 }
 
 \usage{
-iht(\ldots)
+iht(\dots)
 
 conTest(object, constraints = NULL, type = "summary", test = "F", 
-        rhs = NULL, neq = 0, \dots)
+        rhs = NULL, neq = 0L, \dots)
 
 conTestD(model = NULL, data = NULL, constraints = NULL, 
          type = c("A","B"), R = 1000L, bootstrap.type = "bollen.stine", 
          return.test = TRUE, neq.alt = 0, 
          double.bootstrap = "standard", double.bootstrap.R = 249, 
-         double.bootstrap.alpha = 0.05, 
-         parallel = c("no", "multicore", "snow"), 
-         ncpus = 1L, cl = NULL, verbose = FALSE, \ldots)        
+         double.bootstrap.alpha = 0.05, verbose = FALSE, seed = NULL, \dots)        
 }
 
 \arguments{
-  \item{object}{an object of class \code{lm} or \code{rlm}. In this 
+  \item{object}{an object of class \code{lm}, \code{mlm}, \code{rlm} or \code{glm}. In this 
   case, the constraint syntax needs to be specified
   
   OR
@@ -48,16 +46,18 @@ conTestD(model = NULL, data = NULL, constraints = NULL,
   case of one constraint) and defines the left-hand side of the 
   constraint \eqn{R\theta \ge rhs}, where each row represents one 
   constraint. The number of columns needs to correspond to the 
-  number of parameters estimated (\eqn{\theta}) by model. The rows 
-  should be linear independent, otherwise the function gives an 
-  error. For more information about constructing the matrix \eqn{R} and 
-  \eqn{rhs} see the details in the \code{\link{restriktor}} function.}
+  number of parameters estimated (\eqn{\theta}) by model. Linearly 
+  dependent rows are allowed; the chi-bar-square weights are then computed 
+  with \code{mix_weights = "boot"}. For more information about constructing 
+  the matrix \eqn{R} and \eqn{rhs} see the details in the 
+  \code{\link{restriktor}} function.}
   
   \item{data}{the data frame containing the observed variables being used to 
     fit the lavaan model.}
 
   \item{type}{hypothesis test type "A", "B", "C", "global", or 
-   "summary" (default). See details for more information.}
+   "summary" (default); a single character string. See details for more 
+   information. For \code{conTestD}: "A" and/or "B" (default: both).}
   
   \item{test}{test statistic; for information about the 
    null-distribution see details.
@@ -87,6 +87,10 @@ conTestD(model = NULL, data = NULL, constraints = NULL,
       computed. Note that, in case of equality constraints only, 
       the usual unconstrained F-, Wald-, LR- and score-test 
       statistic is computed. 
+      
+      \item for object of class mlm; only the likelihood ratio test 
+      statistic is available (yet), so "LRT" is the default. Bootstrap 
+      p-values are not available (yet) for this class.
     }
   }
  
@@ -103,12 +107,21 @@ conTestD(model = NULL, data = NULL, constraints = NULL,
   equality constraints. Note: only used if constraints input is a 
   matrix or vector.}
   \item{neq.alt}{integer: number of equality constraints that are maintained under 
-    the alternative hypothesis (for hypothesis test type "B").}
+    the alternative hypothesis (for hypothesis test type "B"); a whole number 
+    between 0 and the number of equality constraints. For \code{conTest} it 
+    is passed via \code{\dots}. Not supported by \code{conTestD}, where it 
+    must be 0: the alternative hypothesis of the type B test is the 
+    unrestricted model, so the equality constraints are tested as well.}
+  \item{seed}{for \code{conTestD}: an integer to set the seed of the bootstrap 
+    (passed to \code{\link{bootstrapD}}), or \code{NULL} (default). If a 
+    seed is given, the random number state of the user is restored afterwards.}
 
   \item{R}{Integer; number of bootstrap draws. The default value is set to 1000.}
-  \item{bootstrap.type}{If \code{"parametric"}, the parametric bootstrap is used. 
-    If \code{"bollen.stine"}, the semi-nonparametric Bollen-Stine bootstrap 
-    is used. The default is set to \code{"bollen.stine"}.}
+  \item{bootstrap.type}{the bootstrap type of \code{conTestD}: 
+    \code{"bollen.stine"} (default, the semi-nonparametric Bollen-Stine 
+    bootstrap), \code{"yuan"}, \code{"parametric"} or \code{"ordinary"} 
+    (alias \code{"nonparametric"}). See \code{\link{bootstrapD}} for more 
+    information.}
   \item{return.test}{Logical; if \code{TRUE}, the function returns bootstrapped         
     test-values.}
   \item{double.bootstrap}{If \code{"standard"} (default) the genuine double bootstrap is 
@@ -116,23 +129,28 @@ conTestD(model = NULL, data = NULL, constraints = NULL,
     sample. If \code{"no"}, no double bootstrap is used. If \code{"FDB"}, 
     the fast double bootstrap is used to compute second level LRT-values for 
     each bootstrap sample. Note that the \code{"FDB"} is experimental and should 
-    not be used by inexperienced users.}    
+    not be used by inexperienced users. Note that the default genuine double 
+    bootstrap is computationally expensive: per hypothesis test type about 
+    \code{2 * R * (1 + double.bootstrap.R)} models are fitted (about 500,000 
+    with the default values).}    
   \item{double.bootstrap.R}{Integer; number of double bootstrap draws. The default 
     value is set to 249.}
   \item{double.bootstrap.alpha}{The significance level to compute the adjusted 
     alpha based on the plugin p-values. Only used if \code{double.bootstrap = "standard"}. 
     The default value is set to 0.05.}
-  \item{parallel}{The type of parallel operation to be used (if any). If missing, 
-    the default is set "no".}
-  \item{ncpus}{Integer: number of processes to be used in parallel operation: 
-      typically one would chose this to the number of available CPUs.} 
-  \item{cl}{An optional parallel or snow cluster for use if 
-    \code{parallel = "snow"}. If not supplied, a cluster on the local machine 
-    is created for the duration of the \code{InformativeTesting} call.}
   \item{verbose}{Logical; if \code{TRUE}, information is shown at each bootstrap         
     draw.}
-  \item{\dots}{futher options for the \code{iht} and/or 
-  \code{restriktor} function. See details for more information.}
+  \item{\dots}{for \code{iht}: the arguments of \code{conTest} or 
+  \code{conTestD}, see details. For \code{conTest}: further options for the 
+  test functions (\code{neq.alt}, \code{boot}, \code{R}, \code{p.distr} and 
+  its distributional parameters, \code{seed}, \code{control}, 
+  \code{verbose}; see for example \code{\link{conTestF}}) and, if 
+  \code{object} is not a restriktor object, for the \code{\link{restriktor}} 
+  function (\code{se}, \code{B}, \code{mix_weights}, \code{seed}, 
+  \code{control}, \code{verbose}, \code{debug}). Arguments that are not 
+  known are ignored with a warning. For \code{conTestD}: further options 
+  for the \code{\link[lavaan]{sem}} function. See details for more 
+  information.}
 
 }
 
@@ -147,7 +165,7 @@ conTestD(model = NULL, data = NULL, constraints = NULL,
   one restriction false (some equality constraints may be 
   maintained).
   \item Type C: Test H0: at least one restriction false ("<") 
-  against HA: all constraints strikty true (">"). This test is 
+  against HA: all constraints strictly true (">"). This test is 
   based on the intersection-union principle (Silvapulle and Sen, 
   2005, chp 5.3). Note that, this test only makes sense in case 
   of no equality constraints.
@@ -158,13 +176,18 @@ conTestD(model = NULL, data = NULL, constraints = NULL,
 
 The null-distribution of hypothesis test Type C is based on a 
 t-distribution (one-sided). Its power can be poor in case of many 
-inequalty constraints. Its main role is to prevent wrong 
+inequality constraints. Its main role is to prevent wrong 
 conclusions from significant results from hypothesis test Type A.
 
-The exact finite sample distributions of the non-robust F-, 
-score- and LR-test statistics based on restricted OLS estimates 
-and normally distributed errors, are a mixture of F-distributions 
-under the null hypothesis (Wolak, 1987). For the robust tests, we 
+The exact finite sample distribution of the non-robust F-bar 
+statistic based on restricted OLS estimates and normally distributed 
+errors is a mixture of F-distributions under the null hypothesis 
+(Wolak, 1987). The same mixture is used for the LR- and score-test 
+statistics, for which it is an approximation: in small samples the 
+score-test is conservative, and the LR-test can be liberal or 
+conservative depending on the significance level; use 
+\code{test = "F"} or a bootstrap p-value for exact or more accurate 
+results. For the robust tests, we 
 found that the results based on these mixtures of F-distributions 
 approximate the tail probabilities better than their asymptotic 
 distributions. 
@@ -174,16 +197,62 @@ null-distribution of the (non-)robust F-test statistics are
 based on an F-distribution. The (non-)robust Wald- and (non-)robust 
 score-test statistics are based on chi-square distributions.
 
-If object is of class \code{lm} or \code{rlm}, the \code{conTest} function
+\code{iht} is a wrapper: it calls \code{conTestD} if the argument 
+\code{model} is given, and \code{conTest} if the argument \code{object} is 
+given. If neither is named, the first unnamed argument decides: a character 
+string (a lavaan model syntax) is passed to \code{conTestD}, anything else 
+(a fitted model) to \code{conTest}.
+
+For range restrictions (e.g., \code{-1 < x1 < 1}) not all restrictions can be 
+active at the same time: hypothesis test type A and the global test are then 
+not available, and the p-value of hypothesis test type B based on the 
+mixture of F-distributions is conservative. See the details of 
+\code{\link{conTestF}}.
+
+The bootstrap p-values of \code{conTest} and \code{conTestD} are computed 
+as \eqn{(1 + s) / (1 + R)}, with \eqn{s} the number of successful bootstrap 
+draws with a test statistic at least as large as the observed one and 
+\eqn{R} the number of successful draws, see \code{\link{conTestF}} and 
+\code{\link{bootstrapD}}.
+
+\code{conTestD} fits the model twice with \code{\link[lavaan]{sem}}: 
+without the constraints and with all constraints as equality constraints 
+(the null model under which the bootstrap data are generated). Type A: H0: 
+all constraints are equalities, against HA: the inequality constraints hold 
+(equality constraints are maintained). Type B: H0: all constraints hold, 
+against HA: the unrestricted model (the equality constraints are not 
+maintained).
+
+If object is of class \code{lm}, \code{rlm}, \code{glm} or \code{mlm}, the \code{conTest} function
 internally calls the \code{restriktor} function. Arguments for the 
-\code{\link{restriktor}} function can be passed on via the \code{\ldots}. Additional
-arguments for the \code{conTest} function can also passed on via the \code{\ldots}.
+\code{\link{restriktor}} function can be passed on via the \code{...}. Additional
+arguments for the \code{conTest} function can also passed on via the \code{...}.
 See for example \code{\link{conTestF}} for all available arguments.
 
 }
 
+\section{Parallel computing}{
+  The bootstrap can run in parallel via the \pkg{future} framework, e.g.,
+  \code{future::plan(future::multisession, workers = 4)} before the call (this
+  requires the suggested packages \pkg{future} and \pkg{future.apply}). The
+  former arguments \code{parallel}, \code{ncpus} and \code{cl} have been
+  removed; when given, they are ignored with a warning. See the section
+  'Parallel computing' in \code{\link{restriktor}}.
+}
+
 \value{
-  An object of class conTest or conTestLavaan for which a print is available. 
+  \code{conTest}: an object of class conTest for which a print is available. 
+  For \code{type = "summary"} this is a list with one element per available 
+  hypothesis test, see \code{\link{conTest_summary}}; otherwise it is a list 
+  with the results of one test, see for example \code{\link{conTestF}}. An 
+  error is given if \code{object} is not a fitted model of a supported class.
+  
+  \code{conTestD}: an object of class conTestLavaan for which a print and a 
+  plot function are available. It is a list with the fitted lavaan models 
+  \code{fit.h0} and \code{fit.h2}, the bootstrap results \code{bootA} 
+  and/or \code{bootB} (see \code{\link{bootstrapD}}), and the settings 
+  \code{double.bootstrap}, \code{double.bootstrap.alpha}, 
+  \code{return.test} and \code{bootstrap.type}.
 }
 
 \references{
@@ -340,7 +409,7 @@ myConstraints4 <- ' group1 = group2
 
 iht(fit2.lm, constraints = myConstraints4, type = "B", neq.alt = 1)
 
-# fit resticted model and compute model-based bootstrapped 
+# fit restricted model and compute model-based bootstrapped 
 # standard errors. We only generate 9 bootstrap samples in this 
 # example; in practice you may wish to use a much higher number.
 # Note that, a warning message may be thrown because the number of 

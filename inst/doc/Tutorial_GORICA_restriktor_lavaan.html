@@ -12,7 +12,7 @@
 
 <meta name="author" content="Rebecca M. Kuiper and Yves Rosseel" />
 
-<meta name="date" content="2026-06-11" />
+<meta name="date" content="2026-12-18" />
 
 <title>How to evaluate theory-based hypotheses in a lavaan model using the GORICA</title>
 
@@ -29,6 +29,22 @@ document.addEventListener('DOMContentLoaded', function(e) {
   }
 });
 </script>
+<style type="text/css">
+
+body {
+max-width: 1000px;
+}
+
+div.sourceCode pre > code.sourceCode,
+pre code {
+white-space: pre-wrap;
+overflow-wrap: anywhere;
+}
+div.sourceCode pre > code.sourceCode > span {
+text-indent: -2em;
+padding-left: 2em;
+}
+</style>
 
 <style type="text/css">
 code{white-space: pre-wrap;}
@@ -342,7 +358,7 @@ code > span.er { color: #a61717; background-color: #e3d2d2; }
 <h1 class="title toc-ignore">How to evaluate theory-based hypotheses in
 a lavaan model using the GORICA</h1>
 <h4 class="author">Rebecca M. Kuiper and Yves Rosseel</h4>
-<h4 class="date">2026-06-11</h4>
+<h4 class="date">2026-12-18</h4>
 
 
 <div id="TOC">
@@ -445,18 +461,47 @@ default.</p>
 <span id="cb5-7"><a href="#cb5-7" tabindex="-1"></a></span>
 <span id="cb5-8"><a href="#cb5-8" tabindex="-1"></a><span class="co">#summary(results_cfa)</span></span>
 <span id="cb5-9"><a href="#cb5-9" tabindex="-1"></a>results_cfa</span></code></pre></div>
-<pre><code>## restriktor (0.6-50): generalized order-restricted information criterion approximation:
+<pre><code>## restriktor (0.7): generalized order-restricted information criterion approximation:
 ## 
 ## Results:
-##         model  loglik  penalty   gorica  loglik.weights  penalty.weights  gorica.weights
-## 1      H1_cfa  16.167    4.478  -23.378           0.011            0.989           0.497
-## 2  complement  20.685    8.984  -23.402           0.989            0.011           0.503
+## 
+## Values:
+##         model          loglik          penalty          gorica
+## 1      H1_cfa          16.167            4.478         -23.378
+## 2  complement          20.685            8.984         -23.402
+## 
+## Weights:
+##         model  loglik.weights  penalty.weights  gorica.weights
+## 1      H1_cfa           0.011            0.989           0.497
+## 2  complement           0.989            0.011           0.503
 ## 
 ## Conclusion:
-## The order-restricted hypothesis &#39;H1_cfa&#39; has less support (namely,  0.497 / 0.503 &lt; 1 times more support) than its complement. That is, the complement has 1.01 times more support than &#39;H1_cfa&#39;</code></pre>
+## The order-restricted hypothesis &#39;H1_cfa&#39; has less support (namely, 0.497 /
+## 0.503 &lt; 1 times more support) than its complement. That is, the complement
+## has 1.01 times more support than &#39;H1_cfa&#39;.
+## 
+## ---
+## 
+## Additional information:
+## 
+## - It is advisable to compare the log-likelihood values (loglik) and/or
+##   weights (loglik.weights) of the best hypothesis with that of the other
+##   specified/informative hypotheses. More details can be found in the
+##   vignette &#39;Guidelines_GORIC_output&#39; (to open it, run
+##   vignette(&quot;Guidelines_GORIC_output&quot;, package = &quot;restriktor&quot;)) and in the
+##   decision tree on https://github.com/rebeccakuiper/Tutorials (the file
+##   &#39;Decision tree - Interpretation.pdf&#39;).
+## 
+## - The benchmark() function can be used to label the height of the output,
+##   for example, the height of the ratio(s) of weights (e.g., to say whether
+##   that value denotes medium, high, or very large evidence). More details
+##   can be found in the vignette &#39;Guidelines_GORIC-benchmarks&#39;; to open it,
+##   run vignette(&quot;Guidelines_GORIC-benchmarks&quot;, package = &quot;restriktor&quot;).</code></pre>
 <p>Conclusion: The order-restricted hypothesis ‘H1_cfa’ has <span class="math inline">\(&lt; 1\)</span> times more, so, less, support than
-its complement. Thus, we did not find support for our hypothesis, that
-is, there is at least one standardized factor loading less than 0.6 (in
+its complement. Thus, we did not find support for our hypothesis. Note
+that the GORICA weights are about equal (their ratio is about 1); thus,
+we also did not find convincing support for its complement, that is, for
+there being at least one standardized factor loading less than 0.6 (in
 absolute sense).</p>
 </div>
 <div id="example-2-multiple-group-cfa" class="section level1" number="3">
@@ -464,8 +509,8 @@ absolute sense).</p>
 Group CFA</h1>
 <p>In this example, we will extend the <a href="https://www.lavaan.ugent.be/tutorial/groups.html">CFA with a
 multi-group structure</a>. There are two groups: 1. Pasteur and 2.
-Grant-White. Each will have there own parameter estimates and thus also
-need there own labeling. In this example, we will evaluate hypothesis
+Grant-White. Each will have their own parameter estimates and thus also
+need their own labeling. In this example, we will evaluate hypothesis
 regarding the latent means of the two schools. Before we do, we need to
 establish measurement invariance, such that we can fairly compare the
 means.</p>
@@ -475,9 +520,9 @@ invariance</h2>
 <p>We could use the GORICA to check for measurement invariance. When you
 can specify ranges of values for which the parameters, say, loadings,
 are the same for each group, then there is an added value of using the
-GORICA. Here, we will inspect the case where we set the the parameters,
-say, loadings, to be equal across groups. Then, one can use the AIC as
-well, where we will also determine the AIC weights for a more in-depth
+GORICA. Here, we will inspect the case where we set the parameters, say,
+loadings, to be equal across groups. Then, one can use the AIC as well,
+where we will also determine the AIC weights for a more in-depth
 comparison.<br />
 Note that we compare parameters across groups, so they are already on a
 comparable scale, since they denote the same relationship in each group.
@@ -528,7 +573,7 @@ Therefore, we do not need the standardized values.</p>
 ##  6.712019e+00  1.000000e+00  1.238787e+06  9.216313e+05</code></pre>
 <p>The weak invariance (equal factor loadings) is the best of the set,
 since it has the lowest value. From the AIC weights, we can see that it
-is about 20 times more supported than configural invariance, and many
+is about 6.7 times more supported than configural invariance, and many
 times more supported than strong and strict invariance. Therefore, it is
 unwise to directly compare the values of the latent means across the two
 groups.</p>
@@ -560,7 +605,7 @@ evaluate our hypothesis using the GORICA.</p>
 <span id="cb11-12"><a href="#cb11-12" tabindex="-1"></a><span class="st">   speed   ~ c(mean_s_P, mean_s_GW) * 1</span></span>
 <span id="cb11-13"><a href="#cb11-13" tabindex="-1"></a><span class="st">&#39;</span></span>
 <span id="cb11-14"><a href="#cb11-14" tabindex="-1"></a><span class="co"># where below we ensure:</span></span>
-<span id="cb11-15"><a href="#cb11-15" tabindex="-1"></a><span class="co"># intercepts equal across groups $</span></span>
+<span id="cb11-15"><a href="#cb11-15" tabindex="-1"></a><span class="co"># intercepts equal across groups</span></span>
 <span id="cb11-16"><a href="#cb11-16" tabindex="-1"></a><span class="co"># loadings equal across groups: </span></span>
 <span id="cb11-17"><a href="#cb11-17" tabindex="-1"></a><span class="co"># group.equal = c(&quot;intercepts&quot;, &quot;loadings&quot;)</span></span>
 <span id="cb11-18"><a href="#cb11-18" tabindex="-1"></a><span class="co"># and</span></span>
@@ -588,15 +633,42 @@ evaluate our hypothesis using the GORICA.</p>
 <span id="cb11-40"><a href="#cb11-40" tabindex="-1"></a>results_mgcfa <span class="ot">&lt;-</span> <span class="fu">goric</span>(fit_mgcfa, </span>
 <span id="cb11-41"><a href="#cb11-41" tabindex="-1"></a>                       <span class="at">hypotheses =</span> <span class="fu">list</span>(<span class="at">H1_mgcfa =</span> H1_mgcfa))</span>
 <span id="cb11-42"><a href="#cb11-42" tabindex="-1"></a>results_mgcfa</span></code></pre></div>
-<pre><code>## restriktor (0.6-50): generalized order-restricted information criterion approximation:
+<pre><code>## restriktor (0.7): generalized order-restricted information criterion approximation:
 ## 
 ## Results:
-##         model  loglik  penalty  gorica  loglik.weights  penalty.weights  gorica.weights
-## 1    H1_mgcfa  -2.500    4.774  14.549           0.000            0.649           0.000
-## 2  complement   9.594    5.391  -8.407           1.000            0.351           1.000
+## 
+## Values:
+##         model          loglik          penalty          gorica
+## 1    H1_mgcfa          -2.500            4.774          14.549
+## 2  complement           9.594            5.391          -8.407
+## 
+## Weights:
+##         model  loglik.weights  penalty.weights  gorica.weights
+## 1    H1_mgcfa           0.000            0.649           0.000
+## 2  complement           1.000            0.351           1.000
 ## 
 ## Conclusion:
-## The order-restricted hypothesis &#39;H1_mgcfa&#39; has less support (namely,  0.000 / 1.000 &lt; 1 times more support) than its complement. That is, the complement has Inf times more support than &#39;H1_mgcfa&#39;</code></pre>
+## The order-restricted hypothesis &#39;H1_mgcfa&#39; has less support (namely, 0.000
+## / 1.000 &lt; 1 times more support) than its complement. That is, the
+## complement has 9.66e+04 times more support than &#39;H1_mgcfa&#39;.
+## 
+## ---
+## 
+## Additional information:
+## 
+## - It is advisable to compare the log-likelihood values (loglik) and/or
+##   weights (loglik.weights) of the best hypothesis with that of the other
+##   specified/informative hypotheses. More details can be found in the
+##   vignette &#39;Guidelines_GORIC_output&#39; (to open it, run
+##   vignette(&quot;Guidelines_GORIC_output&quot;, package = &quot;restriktor&quot;)) and in the
+##   decision tree on https://github.com/rebeccakuiper/Tutorials (the file
+##   &#39;Decision tree - Interpretation.pdf&#39;).
+## 
+## - The benchmark() function can be used to label the height of the output,
+##   for example, the height of the ratio(s) of weights (e.g., to say whether
+##   that value denotes medium, high, or very large evidence). More details
+##   can be found in the vignette &#39;Guidelines_GORIC-benchmarks&#39;; to open it,
+##   run vignette(&quot;Guidelines_GORIC-benchmarks&quot;, package = &quot;restriktor&quot;).</code></pre>
 <div class="sourceCode" id="cb13"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" tabindex="-1"></a><span class="co">#</span></span>
 <span id="cb13-2"><a href="#cb13-2" tabindex="-1"></a><span class="co"># # Alternative:</span></span>
 <span id="cb13-3"><a href="#cb13-3" tabindex="-1"></a><span class="co"># # In the case you want to extract the estimates and their covariance matrix yourself and use that as input for the goric function:</span></span>
@@ -616,9 +688,9 @@ evaluate our hypothesis using the GORICA.</p>
 <span id="cb13-17"><a href="#cb13-17" tabindex="-1"></a><span class="co"># results_mgcfa</span></span></code></pre></div>
 <p>Conclusion: The order-restricted hypothesis ‘H1_mgcfa’ has less
 support (namely, <span class="math inline">\(&lt; 1\)</span> times more
-support) than its complement. That is, there is support for the latent
-means being in absolute sense higher in the Pasteur group than in the
-Grant-White group.</p>
+support) than its complement. That is, there is no support for the
+latent means being in absolute sense higher in the Pasteur group than in
+the Grant-White group.</p>
 </div>
 </div>
 <div id="example-3-structural-equation-modeling-sem" class="section level1" number="4">
@@ -635,7 +707,7 @@ can compare strengths of relationships of various independent variables
 for a specific dependent variable, but one over different dependent
 variables.<br />
 Here, we compare the strengths of relationships for one dependent
-variable, namely dem65. More specially, we expect that the predictive
+variable, namely dem65. More specifically, we expect that the predictive
 relationship of dem60 for dem65 (beta_dem65_dem60) is (in absolute
 sense) stronger than that of ind60 for dem65 (beta_dem65_ind60).</p>
 <div class="sourceCode" id="cb14"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" tabindex="-1"></a><span class="co"># specify the model, using own labeling</span></span>
@@ -672,15 +744,41 @@ sense) stronger than that of ind60 for dem65 (beta_dem65_ind60).</p>
 <span id="cb14-32"><a href="#cb14-32" tabindex="-1"></a></span>
 <span id="cb14-33"><a href="#cb14-33" tabindex="-1"></a><span class="co">#summary(results_sem)</span></span>
 <span id="cb14-34"><a href="#cb14-34" tabindex="-1"></a>results_sem</span></code></pre></div>
-<pre><code>## restriktor (0.6-50): generalized order-restricted information criterion approximation:
+<pre><code>## restriktor (0.7): generalized order-restricted information criterion approximation:
 ## 
 ## Results:
-##         model   loglik  penalty  gorica  loglik.weights  penalty.weights  gorica.weights
-## 1      H1_sem    4.348    1.500  -5.697           1.000            0.500           1.000
-## 2  complement  -14.069    1.500  31.137           0.000            0.500           0.000
+## 
+## Values:
+##         model          loglik          penalty          gorica
+## 1      H1_sem           4.348            1.500          -5.697
+## 2  complement         -14.069            1.500          31.137
+## 
+## Weights:
+##         model  loglik.weights  penalty.weights  gorica.weights
+## 1      H1_sem           1.000            0.500           1.000
+## 2  complement           0.000            0.500           0.000
 ## 
 ## Conclusion:
-## The order-restricted hypothesis &#39;H1_sem&#39; has 99620500.72 times more support than its complement.</code></pre>
+## The order-restricted hypothesis &#39;H1_sem&#39; has 9.96e+07 times more support
+## than its complement.
+## 
+## ---
+## 
+## Additional information:
+## 
+## - It is advisable to compare the log-likelihood values (loglik) and/or
+##   weights (loglik.weights) of the best hypothesis with that of the other
+##   specified/informative hypotheses. More details can be found in the
+##   vignette &#39;Guidelines_GORIC_output&#39; (to open it, run
+##   vignette(&quot;Guidelines_GORIC_output&quot;, package = &quot;restriktor&quot;)) and in the
+##   decision tree on https://github.com/rebeccakuiper/Tutorials (the file
+##   &#39;Decision tree - Interpretation.pdf&#39;).
+## 
+## - The benchmark() function can be used to label the height of the output,
+##   for example, the height of the ratio(s) of weights (e.g., to say whether
+##   that value denotes medium, high, or very large evidence). More details
+##   can be found in the vignette &#39;Guidelines_GORIC-benchmarks&#39;; to open it,
+##   run vignette(&quot;Guidelines_GORIC-benchmarks&quot;, package = &quot;restriktor&quot;).</code></pre>
 <div class="sourceCode" id="cb16"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" tabindex="-1"></a><span class="co"># Unrestricted &amp; Order-restricted parameter estimates of interest</span></span>
 <span id="cb16-2"><a href="#cb16-2" tabindex="-1"></a><span class="co"># Note: Hypotheses should be specified before seeing the data.</span></span>
 <span id="cb16-3"><a href="#cb16-3" tabindex="-1"></a><span class="co"># Looking afterwards at the standardized estimates can give you more insight.</span></span>
@@ -700,7 +798,8 @@ sense) stronger than that of ind60 for dem65 (beta_dem65_ind60).</p>
 ## complement        0.5959879        0.5959879</code></pre>
 <p>Conclusion: The order-restricted hypothesis ‘H1_sem’ has (<span class="math inline">\(&gt; 1\)</span> times) more support than its
 complement. Thus, we found support that the predictive relationship of
-ind60 for dem60 is (in absolute sense) higher that that for dem65.</p>
+dem60 for dem65 is (in absolute sense) stronger than that of ind60 for
+dem65.</p>
 </div>
 <div id="example-4-multilevel-sem" class="section level1" number="5">
 <h1><span class="header-section-number">5</span> Example 4: Multilevel
@@ -742,15 +841,41 @@ that is, abs(beta_x1) &gt; abs(beta_x2) &gt; abs(beta_x3).</p>
 <span id="cb20-25"><a href="#cb20-25" tabindex="-1"></a></span>
 <span id="cb20-26"><a href="#cb20-26" tabindex="-1"></a><span class="co">#summary(results_msem)</span></span>
 <span id="cb20-27"><a href="#cb20-27" tabindex="-1"></a>results_msem</span></code></pre></div>
-<pre><code>## restriktor (0.6-50): generalized order-restricted information criterion approximation:
+<pre><code>## restriktor (0.7): generalized order-restricted information criterion approximation:
 ## 
 ## Results:
-##         model  loglik  penalty   gorica  loglik.weights  penalty.weights  gorica.weights
-## 1     H1_msem   9.146    1.827  -14.637           0.995            0.700           0.998
-## 2  complement   3.848    2.673   -2.350           0.005            0.300           0.002
+## 
+## Values:
+##         model          loglik          penalty          gorica
+## 1     H1_msem           9.146            1.827         -14.637
+## 2  complement           3.848            2.673          -2.350
+## 
+## Weights:
+##         model  loglik.weights  penalty.weights  gorica.weights
+## 1     H1_msem           0.995            0.700           0.998
+## 2  complement           0.005            0.300           0.002
 ## 
 ## Conclusion:
-## The order-restricted hypothesis &#39;H1_msem&#39; has 465.55 times more support than its complement.</code></pre>
+## The order-restricted hypothesis &#39;H1_msem&#39; has 465.55 times more support
+## than its complement.
+## 
+## ---
+## 
+## Additional information:
+## 
+## - It is advisable to compare the log-likelihood values (loglik) and/or
+##   weights (loglik.weights) of the best hypothesis with that of the other
+##   specified/informative hypotheses. More details can be found in the
+##   vignette &#39;Guidelines_GORIC_output&#39; (to open it, run
+##   vignette(&quot;Guidelines_GORIC_output&quot;, package = &quot;restriktor&quot;)) and in the
+##   decision tree on https://github.com/rebeccakuiper/Tutorials (the file
+##   &#39;Decision tree - Interpretation.pdf&#39;).
+## 
+## - The benchmark() function can be used to label the height of the output,
+##   for example, the height of the ratio(s) of weights (e.g., to say whether
+##   that value denotes medium, high, or very large evidence). More details
+##   can be found in the vignette &#39;Guidelines_GORIC-benchmarks&#39;; to open it,
+##   run vignette(&quot;Guidelines_GORIC-benchmarks&quot;, package = &quot;restriktor&quot;).</code></pre>
 <p>Conclusion: The order-restricted hypothesis ‘H1_msem’ has (<span class="math inline">\(&gt; 1\)</span> times) more support than its
 complement. Thus, we found support that the order of the (absolute)
 strength in predictive relationships for fw (beta) is highest for x1,
@@ -802,20 +927,45 @@ absolute sense) higher than that of x1 (s_1).</p>
 <span id="cb22-34"><a href="#cb22-34" tabindex="-1"></a></span>
 <span id="cb22-35"><a href="#cb22-35" tabindex="-1"></a><span class="co">#summary(results_growth)</span></span>
 <span id="cb22-36"><a href="#cb22-36" tabindex="-1"></a>results_growth</span></code></pre></div>
-<pre><code>## restriktor (0.6-50): generalized order-restricted information criterion approximation:
+<pre><code>## restriktor (0.7): generalized order-restricted information criterion approximation:
 ## 
 ## Results:
-##         model  loglik  penalty  gorica  loglik.weights  penalty.weights  gorica.weights
-## 1   H1_growth   5.210    1.500  -7.419           1.000            0.500           1.000
-## 2  complement  -8.912    1.500  20.824           0.000            0.500           0.000
+## 
+## Values:
+##         model          loglik          penalty          gorica
+## 1   H1_growth           5.210            1.500          -7.419
+## 2  complement          -8.912            1.500          20.824
+## 
+## Weights:
+##         model  loglik.weights  penalty.weights  gorica.weights
+## 1   H1_growth           1.000            0.500           1.000
+## 2  complement           0.000            0.500           0.000
 ## 
 ## Conclusion:
-## The order-restricted hypothesis &#39;H1_growth&#39; has 1358030.54 times more support than its complement.</code></pre>
-<p>Conclusion: The order-restricted hypothesis ‘H1_growth’ has many more
+## The order-restricted hypothesis &#39;H1_growth&#39; has 1.36e+06 times more support
+## than its complement.
+## 
+## ---
+## 
+## Additional information:
+## 
+## - It is advisable to compare the log-likelihood values (loglik) and/or
+##   weights (loglik.weights) of the best hypothesis with that of the other
+##   specified/informative hypotheses. More details can be found in the
+##   vignette &#39;Guidelines_GORIC_output&#39; (to open it, run
+##   vignette(&quot;Guidelines_GORIC_output&quot;, package = &quot;restriktor&quot;)) and in the
+##   decision tree on https://github.com/rebeccakuiper/Tutorials (the file
+##   &#39;Decision tree - Interpretation.pdf&#39;).
+## 
+## - The benchmark() function can be used to label the height of the output,
+##   for example, the height of the ratio(s) of weights (e.g., to say whether
+##   that value denotes medium, high, or very large evidence). More details
+##   can be found in the vignette &#39;Guidelines_GORIC-benchmarks&#39;; to open it,
+##   run vignette(&quot;Guidelines_GORIC-benchmarks&quot;, package = &quot;restriktor&quot;).</code></pre>
+<p>Conclusion: The order-restricted hypothesis ‘H1_growth’ has much more
 (<span class="math inline">\(&gt;&gt;  1\)</span> times more) support
-than its complement. Thus, we found support that the intercept of the
-slope s is (in absolute sense) higher than the intercept of the
-intercept i.</p>
+than its complement. Thus, we found support that the strength of x2 on
+the slope s is (in absolute sense) higher than that of x1.</p>
 </div>
 <div id="example-6-mediation" class="section level1" number="7">
 <h1><span class="header-section-number">7</span> Example 6:
@@ -825,7 +975,7 @@ lavaan example</a>.</p>
 <p>Let us say we want to evaluate whether there is partial mediation or
 full mediation. It can be helpful to specify what you believe is the
 minimum effect. Here, we assume that an (in)direct effect between -0.1
-and 0.1 can be seen as no effect. More examples can found on <a href="https://github.com/rebeccakuiper/Tutorials/tree/main/GORICA%20for%20mediation">this
+and 0.1 can be seen as no effect. More examples can be found on <a href="https://github.com/rebeccakuiper/Tutorials/tree/main/GORICA%20for%20mediation">this
 github page of Rebecca</a>.</p>
 <div class="sourceCode" id="cb24"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb24-1"><a href="#cb24-1" tabindex="-1"></a><span class="co"># Create data</span></span>
 <span id="cb24-2"><a href="#cb24-2" tabindex="-1"></a><span class="fu">set.seed</span>(<span class="dv">1234</span>)</span>
@@ -866,18 +1016,52 @@ github page of Rebecca</a>.</p>
 <div style="font-size: 0.85em;">
 <div class="sourceCode" id="cb25"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb25-1"><a href="#cb25-1" tabindex="-1"></a><span class="co">#summary(results_med)</span></span>
 <span id="cb25-2"><a href="#cb25-2" tabindex="-1"></a>results_med</span></code></pre></div>
-<pre><code>## restriktor (0.6-50): generalized order-restricted information criterion approximation:
+<pre><code>## restriktor (0.7): generalized order-restricted information criterion approximation:
 ## 
 ## Results:
-##            model  loglik  penalty  gorica  loglik.weights  penalty.weights  gorica.weights  gorica.weights_without_unc
-## 1         H_part   3.098    0.922  -4.351           0.249            0.349           0.262                       0.303
-## 2         H_full   3.511    0.500  -6.022           0.376            0.532           0.604                       0.697
-## 3  unconstrained   3.511    2.000  -3.022           0.376            0.119           0.135                            
+## 
+## Values:
+##            model          loglik          penalty          gorica
+## 1         H_part           3.098            0.922          -4.351
+## 2         H_full           3.511            0.500          -6.022
+## 3  unconstrained           3.511            2.000          -3.022
+## 
+## Weights:
+##            model  loglik.weights  penalty.weights  gorica.weights  gorica.weights_without_unc
+## 1         H_part           0.249            0.349           0.262                       0.303
+## 2         H_full           0.376            0.532           0.604                       0.697
+## 3  unconstrained           0.376            0.119           0.135                            
 ## 
 ## Conclusion:
-## - The order-restricted hypothesis &#39;H_full&#39; is the best in the set, as it has the highest GORIC(A) weight.
-## - Since &#39;H_full&#39; has a higher GORIC(A) weight than the unconstrained hypothesis, it is not considered weak. We can now inspect the relative support for &#39;H_full&#39; against the other order-restricted hypotheses:
-##   * &#39;H_full&#39; is 2.306 times more supported than &#39;H_part&#39;.</code></pre>
+## - The order-restricted hypothesis &#39;H_full&#39; is the best in the set, as it
+##   has the highest GORICA weight.
+## - Since &#39;H_full&#39; has a higher GORICA weight than the unconstrained
+##   hypothesis, it is not considered weak. We can now inspect the relative
+##   support for &#39;H_full&#39; against the other order-restricted hypotheses:
+##   * &#39;H_full&#39; is 2.306 times more supported than &#39;H_part&#39;.
+## 
+## ---
+## 
+## Additional information:
+## 
+## - It is advisable to compare the log-likelihood values (loglik) and/or
+##   weights (loglik.weights) of the best hypothesis with that of the other
+##   specified/informative hypotheses. More details can be found in the
+##   vignette &#39;Guidelines_GORIC_output&#39; (to open it, run
+##   vignette(&quot;Guidelines_GORIC_output&quot;, package = &quot;restriktor&quot;)) and in the
+##   decision tree on https://github.com/rebeccakuiper/Tutorials (the file
+##   &#39;Decision tree - Interpretation.pdf&#39;).
+## 
+## - The benchmark() function can be used to label the height of the output,
+##   for example, the height of the ratio(s) of weights (e.g., to say whether
+##   that value denotes medium, high, or very large evidence). More details
+##   can be found in the vignette &#39;Guidelines_GORIC-benchmarks&#39;; to open it,
+##   run vignette(&quot;Guidelines_GORIC-benchmarks&quot;, package = &quot;restriktor&quot;).
+## 
+## - The results (including the conclusion) of the post-hoc analysis, in which
+##   the best hypothesis (&#39;H_full&#39;) is evaluated against its complement, are
+##   stored in the goric object. To see them, use:
+##   results_med$posthoc</code></pre>
 <div class="sourceCode" id="cb27"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb27-1"><a href="#cb27-1" tabindex="-1"></a><span class="co">#</span></span>
 <span id="cb27-2"><a href="#cb27-2" tabindex="-1"></a><span class="co"># # Alternative:</span></span>
 <span id="cb27-3"><a href="#cb27-3" tabindex="-1"></a><span class="co"># # 2. based on extracted estimates</span></span>
@@ -897,15 +1081,11 @@ github page of Rebecca</a>.</p>
 <span id="cb27-17"><a href="#cb27-17" tabindex="-1"></a><span class="co"># #summary(results_med)</span></span>
 <span id="cb27-18"><a href="#cb27-18" tabindex="-1"></a><span class="co"># results_med</span></span></code></pre></div>
 </div>
-<!-- Conclusion: -->
-<!-- - The order-restricted hypothesis ‘H_full’ is the best in the set, as it has the highest GORIC(A) weight. -->
-<!-- - Since ‘H_full’ has a higher GORIC(A) weight than the unconstrained hypothesis, it is not considered weak. -->
-<!-- We can now inspect the relative support for ‘H_full’ against the other order-restricted hypotheses: -->
-<!--   * ‘H_full’ has ($>  1$ times) more support than ‘H_part’.   -->
-<!-- Thus, we found support for full mediation. -->
-<div class="tocify-extend-page" data-unique="tocify-extend-page" style="height: 0;">
-
-</div>
+<p>Conclusion: The order-restricted hypothesis ‘H_full’ is the best in
+the set (it has the highest GORICA weight) and it is not weak (since its
+GORICA weight is higher than that of the unconstrained). It has 2.31
+(<span class="math inline">\(&gt;  1\)</span>) times more support than
+‘H_part’. Thus, we found (some) support for full mediation.</p>
 </div>
 
 

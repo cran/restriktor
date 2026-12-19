@@ -8,28 +8,40 @@ print.summary.restriktor <- function(x, digits = max(3, getOption("digits") - 2)
   bty <- attr(x$se.type, "bty")
   level <- attr(x$se.type, "level")
   
-  cat("\nCall:\n", gsub("\\n", "\n", paste(deparse(x$call), collapse="\n"), 
-                        fixed = TRUE), "\n\n", sep = "")
+  base::cat("\nCall:\n", .rk_format_call(x$call), "\n\n", sep = "")
   
   if (inherits(x, "summary.conRLM")) {
-    cat("Restriktor: restricted robust linear model:\n\n")
+    cat(.rk_header())
+    cat("restricted robust linear model:\n\n")
   } else if (inherits(x, "summary.conGLM")) {
-    cat("Restriktor: restricted generalized linear model:\n\n")
+    cat(.rk_header())
+    cat("restricted generalized linear model:\n\n")
   } else if (inherits(x, "summary.conLM")) {
-    cat("Restriktor: restricted linear model:\n\n")
+    cat(.rk_header())
+    cat("restricted linear model:\n\n")
   } else if (inherits(x, "summary.conMLM")) {
-    cat("Restriktor: restricted multivariate linear model:\n\n")
+    cat(.rk_header())
+    cat("restricted multivariate linear model:\n\n")
   }  
   
-  cat(if (!is.null(x$weights) && diff(range(x$weights))) 
-    "Weighted ", "Residuals:\n", sep = "")
+  if (inherits(x, "summary.conGLM")) {
+    # (the working weights always vary, also without prior weights; the
+    # residuals shown are the working residuals)
+    cat("Working Residuals:\n")
+  } else {
+    # (the residuals shown are the unweighted residuals, y - X %*% b.restr,
+    # also for a weighted model; hence the label is not "Weighted Residuals",
+    # as in summary.lm(), which shows sqrt(w) * residuals)
+    cat("Residuals:\n")
+  }
   if (rdf > 5L) {
     nam <- c("Min", "1Q", "Median", "3Q", "Max")
-    rq <- if (length(dim(c(resid))) == 2L) {
-      structure(apply(t(resid), 1L, quantile), dimnames = list(nam, 
-                                                               dimnames(resid)[[2L]]))
+    # residuals may contain NAs when the model was fitted with missing = "fiml"
+    rq <- if (length(dim(resid)) == 2L && ncol(resid) > 1L) {
+      structure(apply(t(resid), 1L, quantile, na.rm = TRUE),
+                dimnames = list(nam, dimnames(resid)[[2L]]))
     } else {
-      zz <- zapsmall(quantile(resid), digits + 1L)
+      zz <- zapsmall(quantile(resid, na.rm = TRUE), digits + 1L)
       structure(zz, names = nam)
     }
     print(rq, digits = digits, ...)
@@ -68,6 +80,11 @@ print.summary.restriktor <- function(x, digits = max(3, getOption("digits") - 2)
       se.type <- "standard"
     }
     cat("\nBootstrapped standard errors:", se.type ,"\n")
+  } else if (se.type == "none") {
+    cat("\nStandard errors: none \n")
+  } else if (se.type %in% c("HAC", "kernHAC", "NeweyWest")) {
+    cat("\nHeteroskedasticity and autocorrelation robust standard errors:",
+        se.type, "\n")
   } else {
     cat("\nHeteroskedastic robust standard errors:", se.type ,"\n")
   }
@@ -110,14 +127,17 @@ print.summary.restriktor <- function(x, digits = max(3, getOption("digits") - 2)
     } else if (attr(goric, "type") == "goricc") {
       cat("\nSmall sample generalized order-restricted information criterion: \n")
     } else if (attr(goric, "type") == "gorica") {
-      cat("\nGeneralized order-restricted information criteron approximation: \n")
+      cat("\nGeneralized order-restricted information criterion approximation: \n")
     } else if (attr(goric, "type") == "goricac") {
-      cat("\nSmall sample generalized order-restricted information criteron approximation: \n")
+      cat("\nSmall sample generalized order-restricted information criterion approximation: \n")
     } 
     print(result.goric, digits = digits)
   }  
   cat("\n")
-  message(x$messages$mix_weights)
+  msg <- x$messages[["mix_weights_rank"]]
+  if (!is.null(msg)) {
+    message(msg)
+  }
   cat("\n")
   
   invisible(x)

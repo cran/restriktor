@@ -5,9 +5,12 @@
 # constraints in the linear regression model Journal of the American 
 # statistical association, 1987, 82, 782-793
 conTestF.conLM <- function(object, type = "A", neq.alt = 0, boot = "no", R = 9999, 
-                           p.distr = rnorm, parallel = "no", ncpus = 1L,
-                           cl = NULL, seed = 1234, verbose = FALSE,
+                           p.distr = rnorm, seed = 1234, verbose = FALSE,
                            control = NULL, ...) {
+  # the arguments 'parallel', 'ncpus' and 'cl' have been removed: warn and
+  # call again without them (see con_parallel.R)
+  .mc_par <- con_strip_parallel_args(match.call())
+  if (!is.null(.mc_par)) return(eval(.mc_par, parent.frame()))
   
   # rename for internal use
   meq.alt <- neq.alt
@@ -22,12 +25,8 @@ conTestF.conLM <- function(object, type = "A", neq.alt = 0, boot = "no", R = 999
   if(!(type %in% c("A","B","global"))) {
     stop("restriktor ERROR: type must be \"A\", \"B\", or \"global\"")
   }
-  if(!(boot %in% c("no","residual","model.based","parametric"))) {
-    stop("restriktor ERROR: boot method unknown.")
-  }
-  if (boot == "residual") {
-    boot <- "model.based"
-  }
+  # check boot method ("residual" is an alias for "model.based")
+  boot <- con_test_boot(boot)
   
   # original model
   model.org <- object$model.org
@@ -35,10 +34,15 @@ conTestF.conLM <- function(object, type = "A", neq.alt = 0, boot = "no", R = 999
   X <- model.matrix(object)[,,drop=FALSE]
   # response variable
   y <- as.matrix(model.org$model[, attr(model.org$terms, "response")])
+  # an offset is a fixed part of the linear predictor
+  if (!is.null(model.org$offset)) {
+    y <- y - model.org$offset
+  }
   # sample size
   #n <- dim(X)[1]
-  # weights
-  w <- weights(model.org)
+  # weights (model.org$weights; weights(model.org) is padded with NAs in case
+  # of na.action = na.exclude)
+  w <- model.org$weights
   # unconstrained df
   df.residual <- object$df.residual
   # unconstrained covariance matrix
@@ -56,9 +60,13 @@ conTestF.conLM <- function(object, type = "A", neq.alt = 0, boot = "no", R = 999
   Amat <- object$constraints
   bvec <- object$rhs
   meq  <- object$neq
-  control <- c(object$control, control)
-  # remove duplicated elements from control list
-  control <- control[!duplicated(control)]
+  # entries of the user take precedence (matched by name)
+  control <- con_test_control(object$control, control)
+  # check neq.alt and the number of bootstrap draws
+  con_test_check_neq_alt(meq.alt, meq)
+  if (boot != "no") {
+    con_test_check_R(R)
+  }
   # get tolerance for control if exists
   tol <- ifelse(is.null(control$tol), sqrt(.Machine$double.eps), control$tol)
   
@@ -70,31 +78,13 @@ conTestF.conLM <- function(object, type = "A", neq.alt = 0, boot = "no", R = 999
   # check for intercept                                          
   intercept <- any(attr(terms(model.org), "intercept"))
   if (type == "global") {
-    if (intercept) { 
-      AmatG <- cbind(rep(0, (p - 1)), diag(rep(1, p - 1))) 
-    } else {
-      AmatG <- diag(1, p)
-        for (i in 1:p) {
-          AmatG[i,i-1] <- -1
-        }
-      AmatG <- AmatG[-1,]
-    }
-    AmatX <- AmatG %*% (diag(rep(1, p)) - t(Amat) %*%            
-                          MASS::ginv(Amat %*% t(Amat)) %*% Amat)
-    
-    if (all(abs(AmatX) < tol)) { 
-      type <- "A"
-        attr(type, "type.org") <- "global"
-    } else {
-      # remove all rows with only zeros
-      AmatX  <- AmatX[!rowSums(abs(AmatX) < tol) == p,, drop = FALSE]
-      rAmatX <- GaussianElimination(t(AmatX), tol = tol)
-      AmatX  <- AmatX[rAmatX$pivot,, drop = FALSE]
-    }
-    AmatG <- rbind(AmatX, Amat)
-    bvecG <- c(rep(0, nrow(AmatX)), bvec)
-      attr(Amat, "Amat.global") <- AmatG
-      attr(bvec, "bvec.global") <- bvecG
+    con.global <- con_test_global(Amat, bvec, p = p, intercept = intercept, 
+                                  tol = tol)
+    type  <- con.global$type
+    Amat  <- con.global$Amat
+    bvec  <- con.global$bvec
+    AmatG <- con.global$AmatG
+    bvecG <- con.global$bvecG
   }
   
   if (type == "global") {
@@ -111,7 +101,7 @@ conTestF.conLM <- function(object, type = "A", neq.alt = 0, boot = "no", R = 999
                                maxit     = ifelse(is.null(control$maxit), 1e04, 
                                                   control$maxit))$qp$solution
     # fix estimates < tol to zero 
-    b.eqrestr[abs(b.eqrestr) < tol] <- 0L
+    b.eqrestr <- con_zap_small(b.eqrestr, vcov(model.org), control$tol)
     names(b.eqrestr) <- vnames
     # compute global test statistic
     Ts <- c( t(b.restr - b.eqrestr) %*% solve(Sigma, b.restr - b.eqrestr) ) 
@@ -127,7 +117,7 @@ conTestF.conLM <- function(object, type = "A", neq.alt = 0, boot = "no", R = 999
                                                control$absval),
                                maxit     = ifelse(is.null(control$maxit), 1e04, 
                                                control$maxit))$qp$solution
-    b.eqrestr[abs(b.eqrestr) < tol] <- 0L
+    b.eqrestr <- con_zap_small(b.eqrestr, vcov(model.org), control$tol)
     names(b.eqrestr) <- vnames
     # compute test statistic for hypothesis test type A
     Ts <- c( t(b.restr - b.eqrestr) %*% solve(Sigma, b.restr - b.eqrestr) ) 
@@ -149,7 +139,7 @@ conTestF.conLM <- function(object, type = "A", neq.alt = 0, boot = "no", R = 999
                                                         control$absval),
                                      maxit     = ifelse(is.null(control$maxit), 1e04, 
                                                         control$maxit))$qp$solution
-        b.restr.alt[abs(b.restr.alt) < tol] <- 0L
+        b.restr.alt <- con_zap_small(b.restr.alt, vcov(model.org), control$tol)
         names(b.restr.alt) <- vnames
         # compute test statistic for hypothesis test type B when some equalities may 
         # be preserved in the alternative hypothesis.
@@ -186,7 +176,7 @@ conTestF.conLM <- function(object, type = "A", neq.alt = 0, boot = "no", R = 999
     attr(pvalue, "mix_weights_bootstrap_limit") <- attr(wt.bar, "mix_weights_bootstrap_limit")
     
     attr(pvalue, "wt_bar_chunk") <- attr(wt.bar, "wt_bar_chunk")
-    attr(pvalue, "chunk_size"  ) <- attr(wt.bar, "chunk_size_org")
+    attr(pvalue, "chunk_size"  ) <- attr(wt.bar, "chunk_size")
     attr(pvalue, "total_chunks") <- attr(wt.bar, "total_chunks")
     attr(pvalue, "chunk_iter"  ) <- attr(wt.bar, "chunk_iter")
     
@@ -208,9 +198,6 @@ conTestF.conLM <- function(object, type = "A", neq.alt = 0, boot = "no", R = 999
                                           meq.alt  = meq.alt, 
                                           R        = R, 
                                           p.distr  = p.distr,
-                                          parallel = parallel,
-                                          ncpus    = ncpus, 
-                                          cl       = cl,
                                           seed     = seed,
                                           control  = control,
                                           verbose  = verbose)
@@ -221,9 +208,6 @@ conTestF.conLM <- function(object, type = "A", neq.alt = 0, boot = "no", R = 999
                                            test     = "F", 
                                            meq.alt  = meq.alt,
                                            R        = R,
-                                           parallel = parallel, 
-                                           ncpus    = ncpus,
-                                           cl       = cl, 
                                            seed     = seed, 
                                            control  = control,
                                            verbose  = verbose)
@@ -266,9 +250,12 @@ conTestF.conLM <- function(object, type = "A", neq.alt = 0, boot = "no", R = 999
 # Wolak, F. An exact test for multiple inequality and equality constraints in the 
 # linear regression model Journal of the American statistical association, 1987, 82, 782-793
 conTestLRT.conLM <- function(object, type = "A", neq.alt = 0, boot = "no", R = 9999, 
-                             p.distr = rnorm, parallel = "no", ncpus = 1L,
-                             cl = NULL, seed = 1234, verbose = FALSE,
+                             p.distr = rnorm, seed = 1234, verbose = FALSE,
                              control = NULL, ...) {
+  # the arguments 'parallel', 'ncpus' and 'cl' have been removed: warn and
+  # call again without them (see con_parallel.R)
+  .mc_par <- con_strip_parallel_args(match.call())
+  if (!is.null(.mc_par)) return(eval(.mc_par, parent.frame()))
 
   # rename for internal use
   meq.alt <- neq.alt
@@ -283,12 +270,8 @@ conTestLRT.conLM <- function(object, type = "A", neq.alt = 0, boot = "no", R = 9
   if(!(type %in% c("A","B","global"))) {
     stop("restriktor ERROR: type must be \"A\", \"B\", or \"global\"")
   }
-  if(!(boot %in% c("no", "residual", "model.based", "parametric"))) {
-    stop("restriktor ERROR: boot method unknown.")
-  }
-  if (boot == "residual") {
-    boot <- "model.based"
-  }
+  # check boot method ("residual" is an alias for "model.based")
+  boot <- con_test_boot(boot)
   
   # original model
   model.org <- object$model.org
@@ -296,8 +279,13 @@ conTestLRT.conLM <- function(object, type = "A", neq.alt = 0, boot = "no", R = 9
   X <- model.matrix(object)[,,drop=FALSE]
   # response variable
   y <- as.matrix(model.org$model[, attr(model.org$terms, "response")])
-  # weights
-  w <- weights(model.org)
+  # an offset is a fixed part of the linear predictor
+  if (!is.null(model.org$offset)) {
+    y <- y - model.org$offset
+  }
+  # weights (model.org$weights; weights(model.org) is padded with NAs in case
+  # of na.action = na.exclude)
+  w <- model.org$weights
   # unconstrained df
   df.residual <- object$df.residual
   # unconstrained covariance matrix
@@ -315,9 +303,13 @@ conTestLRT.conLM <- function(object, type = "A", neq.alt = 0, boot = "no", R = 9
   Amat <- object$constraints
   bvec <- object$rhs
   meq  <- object$neq
-  control <- c(object$control, control)
-  # remove duplicated elements from control list
-  control <- control[!duplicated(control)]
+  # entries of the user take precedence (matched by name)
+  control <- con_test_control(object$control, control)
+  # check neq.alt and the number of bootstrap draws
+  con_test_check_neq_alt(meq.alt, meq)
+  if (boot != "no") {
+    con_test_check_R(R)
+  }
   # get tolerance for control if exists
   tol <- ifelse(is.null(control$tol), sqrt(.Machine$double.eps), control$tol)
   
@@ -329,31 +321,13 @@ conTestLRT.conLM <- function(object, type = "A", neq.alt = 0, boot = "no", R = 9
   # check for intercept                                          
   intercept <- any(attr(terms(model.org), "intercept"))
   if (type == "global") {
-    if (intercept) { 
-      AmatG <- cbind(rep(0, (p - 1)), diag(rep(1, p - 1))) 
-    } else {
-      AmatG <- diag(1, p)
-      for (i in 1:p) {
-        AmatG[i,i-1] <- -1
-      }
-      AmatG <- AmatG[-1,]
-    }
-    AmatX <- AmatG %*% (diag(rep(1, p)) - t(Amat) %*%            
-                          MASS::ginv(Amat %*% t(Amat)) %*% Amat)
-    
-    if (all(abs(AmatX) < tol)) { 
-      type <- "A"
-        attr(type, "type.org") <- "global"
-    } else {
-      # remove all rows with only zeros
-      AmatX  <- AmatX[!rowSums(abs(AmatX) < tol) == p,, drop = FALSE]
-      rAmatX <- GaussianElimination(t(AmatX), tol = tol)
-      AmatX  <- AmatX[rAmatX$pivot,, drop = FALSE]
-    }
-    AmatG <- rbind(AmatX, Amat)
-    bvecG <- c(rep(0, nrow(AmatX)), bvec)
-    attr(Amat, "Amat.global") <- AmatG
-    attr(bvec, "bvec.global") <- bvecG
+    con.global <- con_test_global(Amat, bvec, p = p, intercept = intercept, 
+                                  tol = tol)
+    type  <- con.global$type
+    Amat  <- con.global$Amat
+    bvec  <- con.global$bvec
+    AmatG <- con.global$AmatG
+    bvecG <- con.global$bvecG
   }
   
   if (type == "global") {  
@@ -368,7 +342,7 @@ conTestLRT.conLM <- function(object, type = "A", neq.alt = 0, boot = "no", R = 9
                                                  control$absval),
                                maxit     = ifelse(is.null(control$maxit), 1e04, 
                                                  control$maxit))$qp$solution
-    b.eqrestr[abs(b.eqrestr) < tol] <- 0L
+    b.eqrestr <- con_zap_small(b.eqrestr, vcov(model.org), control$tol)
     names(b.eqrestr) <- vnames
     #b.eqrestr <- as.vector(b.eqrestr)
     
@@ -393,7 +367,7 @@ conTestLRT.conLM <- function(object, type = "A", neq.alt = 0, boot = "no", R = 9
                                                   control$absval),
                                maxit     = ifelse(is.null(control$maxit), 1e04, 
                                                   control$maxit))$qp$solution
-    b.eqrestr[abs(b.eqrestr) < tol] <- 0L
+    b.eqrestr <- con_zap_small(b.eqrestr, vcov(model.org), control$tol)
     names(b.eqrestr) <- vnames
     #b.eqrestr <- as.vector(b.eqrestr)
     
@@ -433,7 +407,7 @@ conTestLRT.conLM <- function(object, type = "A", neq.alt = 0, boot = "no", R = 9
                                                         control$absval),
                                      maxit     = ifelse(is.null(control$maxit), 1e04, 
                                                         control$maxit))$qp$solution
-        b.restr.alt[abs(b.restr.alt) < tol] <- 0L
+        b.restr.alt <- con_zap_small(b.restr.alt, vcov(model.org), control$tol)
         names(b.restr.alt) <- vnames
 
         ll0 <- object$loglik
@@ -472,7 +446,7 @@ conTestLRT.conLM <- function(object, type = "A", neq.alt = 0, boot = "no", R = 9
     attr(pvalue, "mix_weights_bootstrap_limit") <- attr(wt.bar, "mix_weights_bootstrap_limit")
     
     attr(pvalue, "wt_bar_chunk") <- attr(wt.bar, "wt_bar_chunk")
-    attr(pvalue, "chunk_size"  ) <- attr(wt.bar, "chunk_size_org")
+    attr(pvalue, "chunk_size"  ) <- attr(wt.bar, "chunk_size")
     attr(pvalue, "total_chunks") <- attr(wt.bar, "total_chunks")
     attr(pvalue, "chunk_iter"  ) <- attr(wt.bar, "chunk_iter")
 
@@ -493,10 +467,8 @@ conTestLRT.conLM <- function(object, type = "A", neq.alt = 0, boot = "no", R = 9
                                          meq.alt  = meq.alt,
                                          R        = R, 
                                          p.distr  = p.distr,
-                                         parallel = parallel,
-                                         ncpus    = ncpus, 
-                                         cl       = cl,
                                          seed     = seed, 
+                                         control  = control,
                                          verbose  = verbose)
   } else if (boot == "model.based") {
     pvalue <- con_pvalue_boot_model_based(object, 
@@ -505,10 +477,8 @@ conTestLRT.conLM <- function(object, type = "A", neq.alt = 0, boot = "no", R = 9
                                           test     = "LRT",
                                           meq.alt  = meq.alt,
                                           R        = R, 
-                                          parallel = parallel,
-                                          ncpus    = ncpus, 
-                                          cl       = cl,
                                           seed     = seed, 
+                                          control  = control,
                                           verbose  = verbose)
   } else {
     pvalue <- as.numeric(NA)
@@ -548,9 +518,12 @@ conTestLRT.conLM <- function(object, type = "A", neq.alt = 0, boot = "no", R = 9
 # REF: Robertson, Wright and Dykstra (1988, p. 321). Order constrained statistical inference.
 # Global score 
 conTestScore.conLM <- function(object, type = "A", neq.alt = 0, boot = "no", R = 9999, 
-                               p.distr = rnorm, parallel = "no", ncpus = 1L,
-                               cl = NULL, seed = 1234, verbose = FALSE,
+                               p.distr = rnorm, seed = 1234, verbose = FALSE,
                                control = NULL, ...) {
+  # the arguments 'parallel', 'ncpus' and 'cl' have been removed: warn and
+  # call again without them (see con_parallel.R)
+  .mc_par <- con_strip_parallel_args(match.call())
+  if (!is.null(.mc_par)) return(eval(.mc_par, parent.frame()))
   
   # rename for internal use
   meq.alt <- neq.alt
@@ -565,12 +538,8 @@ conTestScore.conLM <- function(object, type = "A", neq.alt = 0, boot = "no", R =
   if(!(type %in% c("A","B","global"))) {
     stop("restriktor ERROR: type must be \"A\", \"B\", or \"global\"")
   }
-  if(!(boot %in% c("no", "residual", "model.based", "parametric"))) {
-    stop("restriktor ERROR: boot method unknown.")
-  }
-  if (boot == "residual") {
-    boot <- "model.based"
-  }
+  # check boot method ("residual" is an alias for "model.based")
+  boot <- con_test_boot(boot)
   
   # original model
   model.org <- object$model.org
@@ -578,6 +547,10 @@ conTestScore.conLM <- function(object, type = "A", neq.alt = 0, boot = "no", R =
   X <- model.matrix(object)[,,drop=FALSE]
   # response variable
   y <- as.matrix(model.org$model[, attr(model.org$terms, "response")])
+  # an offset is a fixed part of the linear predictor
+  if (!is.null(model.org$offset)) {
+    y <- y - model.org$offset
+  }
   # unconstrained df
   df.residual <- object$df.residual
   # unconstrained covariance matrix
@@ -586,12 +559,16 @@ conTestScore.conLM <- function(object, type = "A", neq.alt = 0, boot = "no", R =
   n <- dim(X)[1]
   # number of parameters
   p <- dim(X)[2]
-  # weights
-  w <- weights(model.org)
+  # weights (model.org$weights; weights(model.org) is padded with NAs in case
+  # of na.action = na.exclude)
+  w <- model.org$weights
   if (is.null(w)) {
     w <- rep(1, n)
   }
   #W <- diag(w)
+  # observations with weight zero do not count in the residual degrees of
+  # freedom (as in lm())
+  n <- sum(w != 0)
   # parameter estimates
   b.unrestr <- object$b.unrestr
   b.restr <- object$b.restr
@@ -605,9 +582,13 @@ conTestScore.conLM <- function(object, type = "A", neq.alt = 0, boot = "no", R =
   Amat <- object$constraints
   bvec <- object$rhs
   meq  <- object$neq
-  control <- c(object$control, control)
-  # remove duplicated elements from control list
-  control <- control[!duplicated(control)]
+  # entries of the user take precedence (matched by name)
+  control <- con_test_control(object$control, control)
+  # check neq.alt and the number of bootstrap draws
+  con_test_check_neq_alt(meq.alt, meq)
+  if (boot != "no") {
+    con_test_check_R(R)
+  }
   # get tolerance for control if exists
   tol <- ifelse(is.null(control$tol), sqrt(.Machine$double.eps), control$tol)
   
@@ -619,31 +600,13 @@ conTestScore.conLM <- function(object, type = "A", neq.alt = 0, boot = "no", R =
   # check for intercept                                          
   intercept <- any(attr(terms(model.org), "intercept"))
   if (type == "global") {
-    if (intercept) { 
-      AmatG <- cbind(rep(0, (p - 1)), diag(rep(1, p - 1))) 
-    } else {
-      AmatG <- diag(1, p)
-      for (i in 1:p) {
-        AmatG[i,i-1] <- -1
-      }
-      AmatG <- AmatG[-1,]
-    }
-    AmatX <- AmatG %*% (diag(rep(1, p)) - t(Amat) %*%            
-                          MASS::ginv(Amat %*% t(Amat)) %*% Amat)
-    
-    if (all(abs(AmatX) < tol)) { 
-      type <- "A"
-        attr(type, "type.org") <- "global"
-    } else {
-      # remove all rows with only zeros
-      AmatX  <- AmatX[!rowSums(abs(AmatX) < tol) == p,, drop = FALSE]
-      rAmatX <- GaussianElimination(t(AmatX), tol = tol)
-      AmatX  <- AmatX[rAmatX$pivot,, drop = FALSE]
-    }
-    AmatG <- rbind(AmatX, Amat)
-    bvecG <- c(rep(0, nrow(AmatX)), bvec)
-    attr(Amat, "Amat.global") <- AmatG
-    attr(bvec, "bvec.global") <- bvecG
+    con.global <- con_test_global(Amat, bvec, p = p, intercept = intercept, 
+                                  tol = tol)
+    type  <- con.global$type
+    Amat  <- con.global$Amat
+    bvec  <- con.global$bvec
+    AmatG <- con.global$AmatG
+    bvecG <- con.global$bvecG
   }
 
   if (type == "global") {
@@ -658,24 +621,25 @@ conTestScore.conLM <- function(object, type = "A", neq.alt = 0, boot = "no", R =
                                                   control$absval),
                                maxit     = ifelse(is.null(control$maxit), 1e04, 
                                                   control$maxit))$qp$solution
-    b.eqrestr[abs(b.eqrestr) < tol] <- 0L
+    b.eqrestr <- con_zap_small(b.eqrestr, vcov(model.org), control$tol)
     names(b.eqrestr) <- vnames
     
     res0 <- y - X %*% b.eqrestr
     res1 <- y - X %*% object$b.restr
-    # score vector
-    df0 <- n - (p - nrow(AmatG))  
-    s20 <- sum(res0^2) / df0
-    df1 <- n - (p - qr(Amat[0:meq,])$rank)
-    s21 <- sum(res1^2) / df1
+    # score vector; the (prior) weights enter the residual variance, the 
+    # scores and the information matrix
+    df0 <- n - (p - con_rank_Amat(AmatG))
+    s20 <- sum(w * res0^2) / df0
+    df1 <- n - (p - con_test_rank_meq(Amat, meq))
+    s21 <- sum(w * res1^2) / df1
     G0 <- colSums(as.vector(res0) * w * X) / s20
     G1 <- colSums(as.vector(res1) * w * X) / s21
     # information matrix under the null-hypothesis
-    I0 <- 1 / s20 * crossprod(X)#(t(X) %*% X)
+    I0 <- 1 / s20 * crossprod(X * sqrt(w))
     # score test-statistic
     Ts <- c((G0 - G1) %*% solve(I0, (G0 - G1)))
     ###############################################
-    # df0 <- n - (p - nrow(AmatG))
+    # df0 <- n - (p - con_rank_Amat(AmatG))
     # df1 <- n - (p - qr(Amat[0:meq,])$rank)
     # s20 <- sum((y - X %*% b.eqrestr)^2) / df0
     # s21 <- sum((y - X %*% b.restr)^2) / df1
@@ -696,20 +660,21 @@ conTestScore.conLM <- function(object, type = "A", neq.alt = 0, boot = "no", R =
                                                   control$absval),
                                maxit     = ifelse(is.null(control$maxit), 1e04, 
                                                   control$maxit))$qp$solution
-    b.eqrestr[abs(b.eqrestr) < tol] <- 0L
+    b.eqrestr <- con_zap_small(b.eqrestr, vcov(model.org), control$tol)
     names(b.eqrestr) <- vnames
     
     res0 <- y - X %*% b.eqrestr
     res1 <- y - X %*% object$b.restr
     # score vector
-    df0 <- n - (p - nrow(Amat))
-    s20 <- sum(res0^2) / df0
-    df1 <- n - (p - qr(Amat[0:meq,])$rank)
-    s21 <- sum(res1^2) / df1
+    # (the rank of Amat: redundant restrictions do not count)
+    df0 <- n - (p - con_rank_Amat(Amat))
+    s20 <- sum(w * res0^2) / df0
+    df1 <- n - (p - con_test_rank_meq(Amat, meq))
+    s21 <- sum(w * res1^2) / df1
     G0 <- colSums(as.vector(res0) * w * X) / s20
     G1 <- colSums(as.vector(res1) * w * X) / s21
     # information matrix under the null-hypothesis
-    I0 <- 1 / s20 * crossprod(X)#(t(X) %*% X)
+    I0 <- 1 / s20 * crossprod(X * sqrt(w))
     # score test-statistic
     Ts <- c((G0 - G1) %*% solve(I0, (G0 - G1))) 
     #############################################
@@ -730,14 +695,14 @@ conTestScore.conLM <- function(object, type = "A", neq.alt = 0, boot = "no", R =
       #res0 <- residuals(object)
       #res1 <- residuals(model.org)
       # score vector
-      df0 <- n - (p - qr(Amat[0:meq,])$rank)
-      s20 <- sum(res0^2) / df0
+      df0 <- n - (p - con_test_rank_meq(Amat, meq))
+      s20 <- sum(w * res0^2) / df0
       df1 <- n - p
-      s21 <- sum(res1^2) / df1
+      s21 <- sum(w * res1^2) / df1
       G0 <- colSums(as.vector(res0) * w * X) / s20
       G1 <- colSums(as.vector(res1) * w * X) / s21
       # information matrix under the null-hypothesis
-      I0 <- 1 / s20 * crossprod(X)#(t(X) %*% X)
+      I0 <- 1 / s20 * crossprod(X * sqrt(w))
       # score test-statistic
       Ts <- c((G0 - G1) %*% solve(I0, (G0 - G1)))
       #########
@@ -764,7 +729,7 @@ conTestScore.conLM <- function(object, type = "A", neq.alt = 0, boot = "no", R =
                                                         control$absval),
                                      maxit     = ifelse(is.null(control$maxit), 1e04,
                                                         control$maxit))$qp$solution
-        b.restr.alt[abs(b.restr.alt) < tol] <- 0L
+        b.restr.alt <- con_zap_small(b.restr.alt, vcov(model.org), control$tol)
         names(b.restr.alt) <- vnames
         
         res0 <- y - X %*% object$b.restr
@@ -773,14 +738,16 @@ conTestScore.conLM <- function(object, type = "A", neq.alt = 0, boot = "no", R =
         # res0 <- residuals(object)
         # res1 <- y - X %*% b.restr.alt
         # score vector
-        df0 <- n - (p - qr(Amat[0:meq,])$rank)
-        s20 <- sum(res0^2) / df0
-        df1 <- n - (p - qr(Amat[0:meq,])$rank)
-        s21 <- sum(res1^2) / df1
+        df0 <- n - (p - con_test_rank_meq(Amat, meq))
+        s20 <- sum(w * res0^2) / df0
+        # only the first meq.alt equality restrictions are maintained under 
+        # the alternative hypothesis
+        df1 <- n - (p - con_test_rank_meq(Amat, meq.alt))
+        s21 <- sum(w * res1^2) / df1
         G0 <- colSums(as.vector(res0) * w * X) / s20
         G1 <- colSums(as.vector(res1) * w * X) / s21
         # information matrix
-        I0 <- 1 / s20 * crossprod(X)#(t(X) %*% X)
+        I0 <- 1 / s20 * crossprod(X * sqrt(w))
         # score test-statistic
         Ts <- c((G0 - G1) %*% solve(I0, (G0 - G1)))
         ########################
@@ -819,7 +786,7 @@ conTestScore.conLM <- function(object, type = "A", neq.alt = 0, boot = "no", R =
     attr(pvalue, "mix_weights_bootstrap_limit") <- attr(wt.bar, "mix_weights_bootstrap_limit")
     
     attr(pvalue, "wt_bar_chunk") <- attr(wt.bar, "wt_bar_chunk")
-    attr(pvalue, "chunk_size"  ) <- attr(wt.bar, "chunk_size_org")
+    attr(pvalue, "chunk_size"  ) <- attr(wt.bar, "chunk_size")
     attr(pvalue, "total_chunks") <- attr(wt.bar, "total_chunks")
     attr(pvalue, "chunk_iter"  ) <- attr(wt.bar, "chunk_iter")
     
@@ -840,10 +807,8 @@ conTestScore.conLM <- function(object, type = "A", neq.alt = 0, boot = "no", R =
                                          meq.alt  = meq.alt, 
                                          R        = R, 
                                          p.distr  = p.distr, 
-                                         parallel = parallel,
-                                         ncpus    = ncpus, 
-                                         cl       = cl,
                                          seed     = seed, 
+                                         control  = control,
                                          verbose  = verbose)
   } else if (boot == "model.based") {
     pvalue <- con_pvalue_boot_model_based(object, 
@@ -852,10 +817,8 @@ conTestScore.conLM <- function(object, type = "A", neq.alt = 0, boot = "no", R =
                                           test     = "score",
                                           meq.alt  = meq.alt,
                                           R        = R, 
-                                          parallel = parallel,
-                                          ncpus    = ncpus, 
-                                          cl       = cl,
                                           seed     = seed, 
+                                          control  = control,
                                           verbose  = verbose)
   } else {
     pvalue <- as.numeric(NA)

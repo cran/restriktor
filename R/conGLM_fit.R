@@ -31,6 +31,9 @@ conGLM_fit <- function(x, y, weights = rep(1, nobs), start = NULL,
   else x
   valideta <- unless.null(family$valideta, function(eta) TRUE)
   validmu <- unless.null(family$validmu, function(mu) TRUE)
+  # family$initialize sets 'n' (and mustart; it may change y and weights),
+  # as in stats::glm.fit(); 'n' is used by family$aic() below
+  n <- NULL
   if (is.null(mustart)) {
     eval(family$initialize)
   }
@@ -105,7 +108,7 @@ conGLM_fit <- function(x, y, weights = rep(1, nobs), start = NULL,
                             meq = meq, maxit = control$maxit, 
                             epsilon = control$epsilon)
       
-      if (any(!is.finite(fit$coefficients))) {
+      if (any(!is.finite(fit$solution))) {
         conv <- FALSE
         warning(gettextf("non-finite coefficients at iteration %d", 
                          iter), domain = NA)
@@ -233,7 +236,7 @@ conGLM_fit <- function(x, y, weights = rep(1, nobs), start = NULL,
   rank <- if (EMPTY) 0
   else qr(x)$rank
   resdf <- n.ok - rank
-  aic.model <- aic(y, n.ok, mu, weights, dev) + 2 * rank
+  aic.model <- aic(y, n, mu, weights, dev) + 2 * rank # was n.ok
   list(coefficients = coef, residuals = residuals, fitted.values = mu, 
        # effects = if (!EMPTY) fit$effects, R = if (!EMPTY) Rmat, 
        rank = rank, 

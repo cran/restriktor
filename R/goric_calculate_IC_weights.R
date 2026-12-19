@@ -4,43 +4,65 @@
 # hypotheses/models.
 calc_ICweights <- calculate_IC_weights <- function(IC, hypo_names = NULL) {
   
-  # Check if IC is a vector or a matrix with one column
-  if (!is.vector(IC) && !(is.matrix(IC) && ncol(IC) == 1)) {
-    stop("The argument IC should either be a vector or a matrix with one column.")
+  # Check if IC is a (numeric) vector or a matrix with one column
+  if (is.list(IC) || (!is.vector(IC) && !(is.matrix(IC) && ncol(IC) == 1))) {
+    stop("\nrestriktor ERROR: The argument IC should either be a vector or a matrix with one column.",
+         call. = FALSE)
   }
+  if (!is.numeric(IC)) {
+    stop("\nrestriktor ERROR: The argument IC should be numeric (IC values).", 
+         call. = FALSE)
+  }
+  # names of the IC values (if any), used as the default hypothesis names
+  IC_names <- if (is.matrix(IC)) rownames(IC) else names(IC)
+  # a matrix with one column is used as a vector
+  IC <- as.vector(IC)
   
   NrHypos <- length(IC)
+  if (NrHypos == 0L) {
+    stop("\nrestriktor ERROR: The argument IC should contain at least one IC value.",
+         call. = FALSE)
+  }
+  if (anyNA(IC)) {
+    stop("\nrestriktor ERROR: The argument IC contains missing values (NA or NaN).",
+         call. = FALSE)
+  }
+  if (all(IC == Inf)) {
+    stop("\nrestriktor ERROR: All IC values are infinite (Inf), so IC weights ",
+         "cannot be calculated.", call. = FALSE)
+  }
   
-  # Set default hypothesis names if not provided
+  # Set default hypothesis names if not provided: the names of the IC values 
+  # (if any), otherwise H1, H2, ...
   if (is.null(hypo_names)) {
-    hypo_names <- paste0("H", 1:NrHypos)
+    if (!is.null(IC_names) && !anyNA(IC_names) && all(IC_names != "")) {
+      hypo_names <- IC_names
+    } else {
+      hypo_names <- paste0("H", seq_len(NrHypos))
+    }
   }
   
   # Check if hypo_names has the correct number of elements and is all characters
   if (length(hypo_names) != NrHypos || any(!is.character(hypo_names))) {
-    stop(paste("The argument 'hypo_names' should consist of NrHypos =", NrHypos, " elements (all characters)."))
+    stop(paste("\nrestriktor ERROR: The argument 'hypo_names' should consist of NrHypos =", 
+               NrHypos, " elements (all characters)."), call. = FALSE)
   }
   
-  # Set names for IC vector/matrix
+  # Set names for IC vector
   names(IC) <- hypo_names
   
-  # Calculate minimum IC value
-  minIC <- min(IC)
-  
-  # Calculate IC weights
-  weight_m <- exp(-0.5 * (IC - minIC)) / sum(exp(-0.5 * (IC - minIC)))
-    names(weight_m) <- hypo_names
+  # Calculate IC weights: exp(-0.5 * IC) / sum(exp(-0.5 * IC)), computed on 
+  # the log scale (see ic_weights_log() in goric_utilities.R; as in goric()), 
+  # such that large differences in IC values do not give NaN, and an IC 
+  # value of -Inf gives a weight of 1.
+  weight_m <- ic_weights_log(unname(IC))
+  names(weight_m) <- hypo_names
 
-  # Calculate ratio of IC weights
+  # Calculate ratio of IC weights (a hypothesis versus itself: 1)
   ratio_IC_weights <- weight_m %*% t(1/weight_m)
-    rownames(ratio_IC_weights) <- hypo_names
-    colnames(ratio_IC_weights) <- paste0("vs_", hypo_names)
-  
-    
-#  if (use_scientific) {
-#    weight_m <- format(weight_m, scientific = use_scientific)
-#    ratio_IC_weights <- format(ratio_IC_weights, scientific = use_scientific)
-#  }
+  diag(ratio_IC_weights) <- 1
+  rownames(ratio_IC_weights) <- hypo_names
+  colnames(ratio_IC_weights) <- paste0("vs_", hypo_names)
     
   out <- list(IC = IC, IC_weights = weight_m, ratio_IC_weights = ratio_IC_weights)
   class(out) <- c("goric_ICw", "list")
@@ -53,43 +75,21 @@ print.goric_ICw <- function(x, digits = max(3, getOption("digits") - 4),
                             use_scientific = TRUE, ...) {
   df <- as.data.frame(x)
  
-  # Format and print the dataframe
-  formatted_df <- format(df, digits = digits, nsmall = digits, scientific = use_scientific)
-  print(formatted_df, print.gap = 2, quote = FALSE)
+  # Format each column separately, with 'digits' decimals. If use_scientific 
+  # = TRUE, a column is printed in scientific notation (with 'digits' 
+  # decimals) only when it contains a non-zero value that would otherwise be
+  # printed as zero (i.e., smaller than 0.5 x 10^-digits in absolute value) 
+  # or a value of 1e5 or larger. (Formatting the data frame as a whole, as 
+  # done before, gave more digits than requested for some columns.)
+  formatted_df <- as.data.frame(lapply(df, function(v) {
+    if (!is.numeric(v)) return(v)
+    nz <- v[!is.na(v) & v != 0]
+    use_sci <- isTRUE(use_scientific) && length(nz) > 0 &&
+      (any(abs(nz) < 0.5 * 10^(-digits)) || any(abs(nz) >= 1e5))
+    out <- formatC(v, format = if (use_sci) "e" else "f", digits = digits)
+    out[is.na(v)] <- ""
+    out
+  }), row.names = rownames(df), check.names = FALSE, stringsAsFactors = FALSE)
+  print(formatted_df, print.gap = 2, quote = FALSE, right = TRUE)
+  invisible(x)
 }
-# TO DO werkt niet naar behoren
-#use_scientific = FALSE
-#digits = 3
-# vooral digits dacht ik.
-# Sommig eblijven die 7 (= getOption("digits"))
-# Komt omdat dan sommige getallen nul lijken te zijn ws.
-# Ms dan alleen die wel scientific maken en dan met gevraagde aantal digits?
-# Dus check ws of in de column een getal zit dat kleiner is dan 0,0...1 met aantal 0en afh van digits,
-# als, dan scientific maken met die digits (evt +1?)
-
-# Voorbeeld:
-# library(lavaan)
-# # specify the model
-# HS.model_mgcfa <- "
-# visual =~ x1 + x2 + x3
-# textual =~ x4 + x5 + x6
-# speed =~ x7 + x8 + x9
-# "
-# # configural invariance
-# fit_ci <- cfa(HS.model_mgcfa, data = HolzingerSwineford1939, group = "school")
-# # weak invariance
-# fit_wi <- cfa(HS.model_mgcfa, data = HolzingerSwineford1939, group = "school", group.equal = "loadings")
-# # strong invariance
-# fit_si <- cfa(HS.model_mgcfa, data = HolzingerSwineford1939, group = "school", group.equal = c("intercepts",
-#                                                                                                "loadings"))
-# # strict invariance
-# fit_strict <- cfa(HS.model_mgcfa, data = HolzingerSwineford1939, group = "school",
-#                   group.equal = c("intercepts", "loadings", "residuals"))
-# # model comparison with AIC
-# AIC_meas.invar <- lavTestLRT(fit_ci, fit_wi, fit_si, fit_strict)$AIC
-# hypo.names <- c("configural", "weak", "strong", "strict")
-# AIC_weights <- calc_ICweights(AIC_meas.invar, hypo.names)
-# AIC_weights$ratio_IC_weights
-# AIC_weights$ratio_IC_weights["weak", ]
-# #
-# print(AIC_weights, use_scientific = FALSE, digits = 1)

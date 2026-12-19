@@ -1,7 +1,10 @@
 conTest_ceq.conLM <- function(object, test = "F", boot = "no", 
                               R = 9999, p.distr = rnorm, 
-                              parallel = "no", ncpus = 1L, cl = NULL, 
                               seed = 1234, verbose = FALSE, ...) {
+  # the arguments 'parallel', 'ncpus' and 'cl' have been removed: warn and
+  # call again without them (see con_parallel.R)
+  .mc_par <- con_strip_parallel_args(match.call())
+  if (!is.null(.mc_par)) return(eval(.mc_par, parent.frame()))
   
   if (!inherits(object, "conLM")) {
     stop("object must be of class conLM.")
@@ -10,8 +13,18 @@ conTest_ceq.conLM <- function(object, test = "F", boot = "no",
     stop("weights not supported (yet).")
   }
   
+  # check boot method ("residual" is an alias for "model.based") and the
+  # number of bootstrap draws
+  boot <- con_test_boot(boot)
+  if (boot != "no") {
+    con_test_check_R(R)
+  }
+  
   test <- tolower(test)
-  stopifnot(test %in% c("f","wald","lrt","score"))
+  if (!(test %in% c("default", "f","wald","lrt","score"))) {
+    stop("restriktor ERROR: test ", sQuote(test), " unknown. Choose F, Wald, LRT or score.",
+         call. = FALSE)
+  }
   
   CON  <- object$CON
   CON$Amat <- Amat <- object$constraints
@@ -100,7 +113,7 @@ conTest_ceq.conLM <- function(object, test = "F", boot = "no",
   } else if (#length(CON$ceq.nonlinear.idx) == 0L &&
     #length(CON$cin.linear.idx)     > 0L && # some inequalities restr.
     #length(CON$cin.nonlinear.idx) == 0L
-    nrow(Amat != meq)) {
+    nrow(Amat) != meq) {
     stop("test not applicable with inequality constraints.")
   } else if (length(CON$ceq.nonlinear.idx) > 0L || length(CON$cin.nonlinear.idx) > 0L) {
     stop("ERROR: can not handle (yet) nonlinear (in)equality constraints")
@@ -124,9 +137,6 @@ conTest_ceq.conLM <- function(object, test = "F", boot = "no",
                                              test     = test, 
                                              R        = R, 
                                              p.distr  = p.distr,
-                                             parallel = parallel,
-                                             ncpus    = ncpus, 
-                                             cl       = cl,
                                              seed     = seed, 
                                              verbose  = verbose)
   } else if (boot == "model.based") {
@@ -135,9 +145,6 @@ conTest_ceq.conLM <- function(object, test = "F", boot = "no",
                                               type     = "A", 
                                               test     = test,
                                               R        = R,
-                                              parallel = parallel, 
-                                              ncpus    = ncpus, 
-                                              cl       = cl, 
                                               seed     = seed, 
                                               verbose  = verbose)
   } 

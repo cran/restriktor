@@ -1,9 +1,12 @@
 ### computes the F-bar, LRT-bar and score-bar test statistic ####
 ## REF: Silvapulle and Sen (2005). Constrained statistical inference. Chapter 4.
 conTestF.conGLM <- function(object, type = "A", neq.alt = 0, boot = "no", R = 9999, 
-                            p.distr = rnorm, parallel = "no", ncpus = 1L,
-                            cl = NULL, seed = 1234, verbose = FALSE,
+                            p.distr = rnorm, seed = 1234, verbose = FALSE,
                             control = NULL, ...) {
+  # the arguments 'parallel', 'ncpus' and 'cl' have been removed: warn and
+  # call again without them (see con_parallel.R)
+  .mc_par <- con_strip_parallel_args(match.call())
+  if (!is.null(.mc_par)) return(eval(.mc_par, parent.frame()))
 
   # rename for internal use
   meq.alt <- neq.alt
@@ -18,12 +21,8 @@ conTestF.conGLM <- function(object, type = "A", neq.alt = 0, boot = "no", R = 99
   if(!(type %in% c("A","B","global"))) {
     stop("restriktor ERROR: type must be \"A\", \"B\", or \"global\"")
   }
-  if(!(boot %in% c("no","residual","model.based","parametric"))) {
-    stop("restriktor ERROR: boot method unknown.")
-  }
-  if (boot == "residual") {
-    boot <- "model.based"
-  }
+  # check boot method ("residual" is an alias for "model.based")
+  boot <- con_test_boot(boot)
   
   # original model
   model.org <- object$model.org
@@ -52,9 +51,13 @@ conTestF.conGLM <- function(object, type = "A", neq.alt = 0, boot = "no", R = 99
   Amat <- object$constraints
   bvec <- object$rhs
   meq  <- object$neq
-  control <- c(object$control, control)
-  # remove duplicated elements from control list
-  control <- control[!duplicated(control)]
+  # entries of the user take precedence (matched by name)
+  control <- con_test_control(object$control, control)
+  # check neq.alt and the number of bootstrap draws
+  con_test_check_neq_alt(meq.alt, meq)
+  if (boot != "no") {
+    con_test_check_R(R)
+  }
   # get tolerance for control if exists
   tol <- ifelse(is.null(control$tol), sqrt(.Machine$double.eps), control$tol)
   
@@ -66,31 +69,13 @@ conTestF.conGLM <- function(object, type = "A", neq.alt = 0, boot = "no", R = 99
   # check for intercept                                          
   intercept <- any(attr(terms(model.org), "intercept"))
   if (type == "global") {
-    if (intercept) { 
-      AmatG <- cbind(rep(0, (p - 1)), diag(rep(1, p - 1))) 
-    } else {
-      AmatG <- diag(1, p)
-      for (i in 1:p) {
-        AmatG[i,i-1] <- -1
-      }
-      AmatG <- AmatG[-1,]
-    }
-    AmatX <- AmatG %*% (diag(rep(1, p)) - t(Amat) %*%            
-                          MASS::ginv(Amat %*% t(Amat)) %*% Amat)
-    
-    if (all(abs(AmatX) < tol)) { 
-      type <- "A"
-      attr(type, "type.org") <- "global"
-    } else {
-      # remove all rows with only zeros
-      AmatX  <- AmatX[!rowSums(abs(AmatX) < tol) == p,, drop = FALSE]
-      rAmatX <- GaussianElimination(t(AmatX), tol = tol)
-      AmatX  <- AmatX[rAmatX$pivot,, drop = FALSE]
-    }
-    AmatG <- rbind(AmatX, Amat)
-    bvecG <- c(rep(0, nrow(AmatX)), bvec)
-    attr(Amat, "Amat.global") <- AmatG
-    attr(bvec, "bvec.global") <- bvecG
+    con.global <- con_test_global(Amat, bvec, p = p, intercept = intercept, 
+                                  tol = tol)
+    type  <- con.global$type
+    Amat  <- con.global$Amat
+    bvec  <- con.global$bvec
+    AmatG <- con.global$AmatG
+    bvecG <- con.global$bvecG
   }
   
   if (type == "global") {
@@ -158,7 +143,7 @@ conTestF.conGLM <- function(object, type = "A", neq.alt = 0, boot = "no", R = 99
     attr(pvalue, "mix_weights_bootstrap_limit") <- attr(wt.bar, "mix_weights_bootstrap_limit")
     
     attr(pvalue, "wt_bar_chunk") <- attr(wt.bar, "wt_bar_chunk")
-    attr(pvalue, "chunk_size"  ) <- attr(wt.bar, "chunk_size_org")
+    attr(pvalue, "chunk_size"  ) <- attr(wt.bar, "chunk_size")
     attr(pvalue, "total_chunks") <- attr(wt.bar, "total_chunks")
     attr(pvalue, "chunk_iter"  ) <- attr(wt.bar, "chunk_iter")
     
@@ -179,15 +164,18 @@ conTestF.conGLM <- function(object, type = "A", neq.alt = 0, boot = "no", R = 99
                                          meq.alt  = meq.alt, 
                                          R        = R, 
                                          p.distr  = p.distr,
-                                         parallel = parallel,
-                                         ncpus    = ncpus, 
-                                         cl       = cl,
                                          seed     = seed, 
+                                         control  = control,
                                          verbose  = verbose)
   } else if (boot == "model.based") {
     
-    if (!(family(model.org)$family %in% c("gaussian","gamma"))) {
-      stop("restriktor ERROR: the model.based bootstrap is not available for the ", family(model.org)$family, " family.")
+    # the residuals are resampled on the scale of the response, which is only
+    # appropriate for the gaussian family
+    if (!(family(model.org)$family %in% c("gaussian"))) {
+      stop("\nrestriktor ERROR: the model-based bootstrap is only available for the ", 
+           "gaussian family (not for the ", sQuote(family(model.org)$family), 
+           " family). Use boot = \"parametric\" with a suitable p.distr, ",
+           "or boot = \"no\".", call. = FALSE)
     }
     
     pvalue <- con_pvalue_boot_model_based(object, 
@@ -196,10 +184,8 @@ conTestF.conGLM <- function(object, type = "A", neq.alt = 0, boot = "no", R = 99
                                           test     = "F", 
                                           meq.alt  = meq.alt,
                                           R        = R,
-                                          parallel = parallel, 
-                                          ncpus    = ncpus,
-                                          cl       = cl, 
                                           seed     = seed, 
+                                          control  = control,
                                           verbose  = verbose)
   } else {
     pvalue <- as.numeric(NA)
@@ -236,9 +222,12 @@ conTestF.conGLM <- function(object, type = "A", neq.alt = 0, boot = "no", R = 99
 
 # REF: Silvapulle and Sen (2005). Constrained statistical inference. Chapter 4.
 conTestLRT.conGLM <- function(object, type = "A", neq.alt = 0, boot = "no", R = 9999, 
-                              p.distr = rnorm, parallel = "no", ncpus = 1L,
-                              cl = NULL, seed = 1234, verbose = FALSE,
+                              p.distr = rnorm, seed = 1234, verbose = FALSE,
                               control = NULL, ...) {
+  # the arguments 'parallel', 'ncpus' and 'cl' have been removed: warn and
+  # call again without them (see con_parallel.R)
+  .mc_par <- con_strip_parallel_args(match.call())
+  if (!is.null(.mc_par)) return(eval(.mc_par, parent.frame()))
   
   # rename for internal use
   meq.alt <- neq.alt
@@ -253,12 +242,8 @@ conTestLRT.conGLM <- function(object, type = "A", neq.alt = 0, boot = "no", R = 
   if(!(type %in% c("A","B","global"))) {
     stop("restriktor ERROR: type must be \"A\", \"B\", or \"global\"")
   }
-  if(!(boot %in% c("no", "residual", "model.based", "parametric"))) {
-    stop("restriktor ERROR: boot method unknown.")
-  }
-  if (boot == "residual") {
-    boot <- "model.based"
-  }
+  # check boot method ("residual" is an alias for "model.based")
+  boot <- con_test_boot(boot)
   
   # original model
   model.org <- object$model.org
@@ -285,9 +270,13 @@ conTestLRT.conGLM <- function(object, type = "A", neq.alt = 0, boot = "no", R = 
   Amat <- object$constraints
   bvec <- object$rhs
   meq  <- object$neq
-  control <- c(object$control, control)
-  # remove duplicated elements from control list
-  control <- control[!duplicated(control)]
+  # entries of the user take precedence (matched by name)
+  control <- con_test_control(object$control, control)
+  # check neq.alt and the number of bootstrap draws
+  con_test_check_neq_alt(meq.alt, meq)
+  if (boot != "no") {
+    con_test_check_R(R)
+  }
   # get tolerance for control if exists
   tol <- ifelse(is.null(control$tol), sqrt(.Machine$double.eps), control$tol)
   
@@ -299,31 +288,13 @@ conTestLRT.conGLM <- function(object, type = "A", neq.alt = 0, boot = "no", R = 
   # check for intercept                                          
   intercept <- any(attr(terms(model.org), "intercept"))
   if (type == "global") {
-    if (intercept) { 
-      AmatG <- cbind(rep(0, (p - 1)), diag(rep(1, p - 1))) 
-    } else {
-      AmatG <- diag(1, p)
-      for (i in 1:p) {
-        AmatG[i,i-1] <- -1
-      }
-      AmatG <- AmatG[-1,]
-    }
-    AmatX <- AmatG %*% (diag(rep(1, p)) - t(Amat) %*%            
-                          MASS::ginv(Amat %*% t(Amat)) %*% Amat)
-    
-    if (all(abs(AmatX) < tol)) { 
-      type <- "A"
-      attr(type, "type.org") <- "global"
-    } else {
-      # remove all rows with only zeros
-      AmatX  <- AmatX[!rowSums(abs(AmatX) < tol) == p,, drop = FALSE]
-      rAmatX <- GaussianElimination(t(AmatX), tol = tol)
-      AmatX  <- AmatX[rAmatX$pivot,, drop = FALSE]
-    }
-    AmatG <- rbind(AmatX, Amat)
-    bvecG <- c(rep(0, nrow(AmatX)), bvec)
-    attr(Amat, "Amat.global") <- AmatG
-    attr(bvec, "bvec.global") <- bvecG
+    con.global <- con_test_global(Amat, bvec, p = p, intercept = intercept, 
+                                  tol = tol)
+    type  <- con.global$type
+    Amat  <- con.global$Amat
+    bvec  <- con.global$bvec
+    AmatG <- con.global$AmatG
+    bvecG <- con.global$bvecG
   }
   
   if (type == "global") {  
@@ -359,8 +330,8 @@ conTestLRT.conGLM <- function(object, type = "A", neq.alt = 0, boot = "no", R = 
                      mix_weights = "none")
         glm.fit <- do.call("restriktor", CALL)
         
-        ll0 <- glm.fit$loglik
-        ll1 <- object$loglik
+        ll0 <- object$loglik
+        ll1 <- glm.fit$loglik
         
         Ts <- -2*(ll0 - ll1)
       }
@@ -390,7 +361,7 @@ conTestLRT.conGLM <- function(object, type = "A", neq.alt = 0, boot = "no", R = 
     attr(pvalue, "mix_weights_bootstrap_limit") <- attr(wt.bar, "mix_weights_bootstrap_limit")
     
     attr(pvalue, "wt_bar_chunk") <- attr(wt.bar, "wt_bar_chunk")
-    attr(pvalue, "chunk_size"  ) <- attr(wt.bar, "chunk_size_org")
+    attr(pvalue, "chunk_size"  ) <- attr(wt.bar, "chunk_size")
     attr(pvalue, "total_chunks") <- attr(wt.bar, "total_chunks")
     attr(pvalue, "chunk_iter"  ) <- attr(wt.bar, "chunk_iter")
     
@@ -411,15 +382,18 @@ conTestLRT.conGLM <- function(object, type = "A", neq.alt = 0, boot = "no", R = 
                                          meq.alt  = meq.alt,
                                          R        = R, 
                                          p.distr  = p.distr,
-                                         parallel = parallel,
-                                         ncpus    = ncpus, 
-                                         cl       = cl,
                                          seed     = seed, 
+                                         control  = control,
                                          verbose  = verbose)
   } else if (boot == "model.based") {
     
-    if (!(family(model.org)$family %in% c("gaussian","gamma"))) {
-      stop("restriktor ERROR: the model.based bootstrap is not available for the ", family(model.org)$family, " family.")
+    # the residuals are resampled on the scale of the response, which is only
+    # appropriate for the gaussian family
+    if (!(family(model.org)$family %in% c("gaussian"))) {
+      stop("\nrestriktor ERROR: the model-based bootstrap is only available for the ", 
+           "gaussian family (not for the ", sQuote(family(model.org)$family), 
+           " family). Use boot = \"parametric\" with a suitable p.distr, ",
+           "or boot = \"no\".", call. = FALSE)
     }
     
     pvalue <- con_pvalue_boot_model_based(object, 
@@ -428,10 +402,8 @@ conTestLRT.conGLM <- function(object, type = "A", neq.alt = 0, boot = "no", R = 
                                           test     = "LRT",
                                           meq.alt  = meq.alt,
                                           R        = R, 
-                                          parallel = parallel,
-                                          ncpus    = ncpus, 
-                                          cl       = cl,
                                           seed     = seed, 
+                                          control  = control,
                                           verbose  = verbose)
   } else {
     pvalue <- as.numeric(NA)
@@ -469,9 +441,12 @@ conTestLRT.conGLM <- function(object, type = "A", neq.alt = 0, boot = "no", R = 
 
 # REF: Robertson, Silvapulle and Sen (2005, chapter 4)
 conTestScore.conGLM <- function(object, type = "A", neq.alt = 0, boot = "no", R = 9999, 
-                               p.distr = rnorm, parallel = "no", ncpus = 1L,
-                               cl = NULL, seed = 1234, verbose = FALSE,
+                               p.distr = rnorm, seed = 1234, verbose = FALSE,
                                control = NULL, ...) {
+  # the arguments 'parallel', 'ncpus' and 'cl' have been removed: warn and
+  # call again without them (see con_parallel.R)
+  .mc_par <- con_strip_parallel_args(match.call())
+  if (!is.null(.mc_par)) return(eval(.mc_par, parent.frame()))
   
   #rename for internal use
   meq.alt <- neq.alt
@@ -486,12 +461,8 @@ conTestScore.conGLM <- function(object, type = "A", neq.alt = 0, boot = "no", R 
   if(!(type %in% c("A","B","global"))) {
     stop("restriktor ERROR: type must be \"A\", \"B\", or \"global\"")
   }
-  if(!(boot %in% c("no", "residual", "model.based", "parametric", "mix_weights"))) {
-    stop("restriktor ERROR: boot method unknown.")
-  }
-  if (boot == "residual") {
-    boot <- "model.based"
-  }
+  # check boot method ("residual" is an alias for "model.based")
+  boot <- con_test_boot(boot)
 
   # original model
   model.org <- object$model.org
@@ -507,13 +478,13 @@ conTestScore.conGLM <- function(object, type = "A", neq.alt = 0, boot = "no", R 
   #Sigma <- vcov(model.org)
   # sample size
   n <- dim(X)[1]
+  # observations with prior weight zero do not count in the residual degrees
+  # of freedom (as in glm())
+  if (!is.null(model.org$prior.weights)) {
+    n <- sum(model.org$prior.weights != 0)
+  }
   # number of parameters
   p <- dim(X)[2]
-  # weights
-  w <- weights(model.org)
-  if (is.null(w)) {
-    w <- rep(1, n)
-  }
   #W <- diag(w)
   # parameter estimates
   b.unrestr <- object$b.unrestr
@@ -528,9 +499,13 @@ conTestScore.conGLM <- function(object, type = "A", neq.alt = 0, boot = "no", R 
   Amat <- object$constraints
   bvec <- object$rhs
   meq  <- object$neq
-  control <- c(object$control, control)
-  # remove duplicated elements from control list
-  control <- control[!duplicated(control)]
+  # entries of the user take precedence (matched by name)
+  control <- con_test_control(object$control, control)
+  # check neq.alt and the number of bootstrap draws
+  con_test_check_neq_alt(meq.alt, meq)
+  if (boot != "no") {
+    con_test_check_R(R)
+  }
   # get tolerance for control if exists
   tol <- ifelse(is.null(control$tol), sqrt(.Machine$double.eps), control$tol)
   
@@ -542,31 +517,13 @@ conTestScore.conGLM <- function(object, type = "A", neq.alt = 0, boot = "no", R 
   # check for intercept
   intercept <- any(attr(terms(model.org), "intercept"))
   if (type == "global") {
-    if (intercept) {
-      AmatG <- cbind(rep(0, (p - 1)), diag(rep(1, p - 1)))
-    } else {
-      AmatG <- diag(1, p)
-      for (i in 1:p) {
-        AmatG[i,i-1] <- -1
-      }
-      AmatG <- AmatG[-1,]
-    }
-    AmatX <- AmatG %*% (diag(rep(1, p)) - t(Amat) %*%
-                          MASS::ginv(Amat %*% t(Amat)) %*% Amat)
-
-    if (all(abs(AmatX) < tol)) {
-      type <- "A"
-      attr(type, "type.org") <- "global"
-    } else {
-      # remove all rows with only zeros
-      AmatX  <- AmatX[!rowSums(abs(AmatX) < tol) == p,, drop = FALSE]
-      rAmatX <- GaussianElimination(t(AmatX), tol = tol)
-      AmatX  <- AmatX[rAmatX$pivot,, drop = FALSE]
-    }
-    AmatG <- rbind(AmatX, Amat)
-    bvecG <- c(rep(0, nrow(AmatX)), bvec)
-    attr(Amat, "Amat.global") <- AmatG
-    attr(bvec, "bvec.global") <- bvecG
+    con.global <- con_test_global(Amat, bvec, p = p, intercept = intercept, 
+                                  tol = tol)
+    type  <- con.global$type
+    Amat  <- con.global$Amat
+    bvec  <- con.global$bvec
+    AmatG <- con.global$AmatG
+    bvecG <- con.global$bvecG
   }
 
   if (type == "global") {
@@ -578,16 +535,20 @@ conTestScore.conGLM <- function(object, type = "A", neq.alt = 0, boot = "no", R 
     
     res0 <- residuals(glm.fit, "working")
     res1 <- residuals(object, "working")
-    wres0 <- as.vector(res0) * weights(glm.fit, "working")
-    wres1 <- as.vector(res1) * weights(object, "working")
+    wt0 <- as.vector(weights(glm.fit, "working"))
+    wres0 <- as.vector(res0) * wt0
+    wt1 <- as.vector(weights(object, "working"))
+    wres1 <- as.vector(res1) * wt1
     
-    df0 <- n - (p - nrow(AmatG)) 
-    df1 <- n - (p - qr(Amat[0:meq,])$rank)
+    df0 <- n - (p - con_rank_Amat(AmatG))
+    df1 <- n - (p - con_test_rank_meq(Amat, meq))
     
+    # Pearson estimate of the dispersion: sum(w * r^2) / df, with w the 
+    # working weights and r the working residuals (as in summary.glm())
     dispersion0 <- if (fam$family %in% c("poisson", "binomial")) 1
-      else sum(wres0^2) / df0
+      else sum(wt0 * as.vector(res0)^2) / df0
     dispersion1 <- if (fam$family %in% c("poisson", "binomial")) 1
-      else sum(wres1^2) / df1
+      else sum(wt1 * as.vector(res1)^2) / df1
     
     # score vector
     G0 <- colSums(wres0 * X / dispersion0)
@@ -609,16 +570,19 @@ conTestScore.conGLM <- function(object, type = "A", neq.alt = 0, boot = "no", R 
     
     res0 <- residuals(glm.fit, "working")
     res1 <- residuals(object, "working")
-    wres0 <- as.vector(res0) * weights(glm.fit, "working")
-    wres1 <- as.vector(res1) * weights(object, "working")
+    wt0 <- as.vector(weights(glm.fit, "working"))
+    wres0 <- as.vector(res0) * wt0
+    wt1 <- as.vector(weights(object, "working"))
+    wres1 <- as.vector(res1) * wt1
 
-    df0 <- n - (p - nrow(Amat)) 
-    df1 <- n - (p - qr(Amat[0:meq,])$rank)
+    # (the rank of Amat: redundant restrictions do not count)
+    df0 <- n - (p - con_rank_Amat(Amat))
+    df1 <- n - (p - con_test_rank_meq(Amat, meq))
     
     dispersion0 <- if (fam$family %in% c("poisson", "binomial")) 1
-      else sum(wres0^2) / df0
+      else sum(wt0 * as.vector(res0)^2) / df0
     dispersion1 <- if (fam$family %in% c("poisson", "binomial")) 1
-      else sum(wres1^2) / df1
+      else sum(wt1 * as.vector(res1)^2) / df1
     
     # score vector
     G0 <- colSums(wres0 * X / dispersion0)
@@ -635,16 +599,18 @@ conTestScore.conGLM <- function(object, type = "A", neq.alt = 0, boot = "no", R 
     if (meq.alt == 0L) {
       res0 <- residuals(object, "working")
       res1 <- residuals(model.org, "working")
-      wres0 <- as.vector(res0) * weights(object, "working")
-      wres1 <- as.vector(res1) * weights(model.org, "working")
+      wt0 <- as.vector(weights(object, "working"))
+      wres0 <- as.vector(res0) * wt0
+      wt1 <- as.vector(weights(model.org, "working"))
+      wres1 <- as.vector(res1) * wt1
       
-      df0 <- n - (p - qr(Amat[0:meq,])$rank)
+      df0 <- n - (p - con_test_rank_meq(Amat, meq))
       df1 <- n - p
       
       dispersion0 <- if (fam$family %in% c("poisson", "binomial")) 1
-        else sum(wres0^2) / df0
+        else sum(wt0 * as.vector(res0)^2) / df0
       dispersion1 <- if (fam$family %in% c("poisson", "binomial")) 1
-        else sum(wres1^2) / df1
+        else sum(wt1 * as.vector(res1)^2) / df1
       
       # score vector
       G0 <- colSums(wres0 * X / dispersion0)
@@ -669,16 +635,20 @@ conTestScore.conGLM <- function(object, type = "A", neq.alt = 0, boot = "no", R 
         
         res0 <- residuals(object, "working")
         res1 <- residuals(glm.fit, "working")
-        wres0 <- as.vector(res0) * weights(glm.fit, "working")
-        wres1 <- as.vector(res1) * weights(object, "working")
+        wt0 <- as.vector(weights(object, "working"))
+        wres0 <- as.vector(res0) * wt0
+        wt1 <- as.vector(weights(glm.fit, "working"))
+        wres1 <- as.vector(res1) * wt1
         
-        df0 <- n - (p - qr(Amat[0:meq,])$rank)
-        df1 <- n - (p - qr(Amat[0:meq,])$rank)
+        df0 <- n - (p - con_test_rank_meq(Amat, meq))
+        # only the first meq.alt equality restrictions are maintained under 
+        # the alternative hypothesis
+        df1 <- n - (p - con_test_rank_meq(Amat, meq.alt))
         
         dispersion0 <- if (fam$family %in% c("poisson", "binomial")) 1
-          else sum(wres0^2) / df0
+          else sum(wt0 * as.vector(res0)^2) / df0
         dispersion1 <- if (fam$family %in% c("poisson", "binomial")) 1
-          else sum(wres1^2) / df1
+          else sum(wt1 * as.vector(res1)^2) / df1
         
         # score vector
         G0 <- colSums(wres0 * X / dispersion0)
@@ -717,7 +687,7 @@ conTestScore.conGLM <- function(object, type = "A", neq.alt = 0, boot = "no", R 
     attr(pvalue, "mix_weights_bootstrap_limit") <- attr(wt.bar, "mix_weights_bootstrap_limit")
     
     attr(pvalue, "wt_bar_chunk") <- attr(wt.bar, "wt_bar_chunk")
-    attr(pvalue, "chunk_size"  ) <- attr(wt.bar, "chunk_size_org")
+    attr(pvalue, "chunk_size"  ) <- attr(wt.bar, "chunk_size")
     attr(pvalue, "total_chunks") <- attr(wt.bar, "total_chunks")
     attr(pvalue, "chunk_iter"  ) <- attr(wt.bar, "chunk_iter")
 
@@ -738,24 +708,12 @@ conTestScore.conGLM <- function(object, type = "A", neq.alt = 0, boot = "no", R 
                                          meq.alt  = meq.alt,
                                          R        = R,
                                          p.distr  = p.distr,
-                                         parallel = parallel,
-                                         ncpus    = ncpus,
-                                         cl       = cl,
                                          seed     = seed,
+                                         control  = control,
                                          verbose  = verbose)
   } else if (boot == "model.based") {
-    stop("restriktor ERROR: model.based bootstrap is not implemented yet.")
-    pvalue <- con_pvalue_boot_model_based(object,
-                                          Ts.org   = Ts,
-                                          type     = type,
-                                          test     = "score",
-                                          meq.alt  = meq.alt,
-                                          R        = R,
-                                          parallel = parallel,
-                                          ncpus    = ncpus,
-                                          cl       = cl,
-                                          seed     = seed,
-                                          verbose  = verbose)
+    stop("\nrestriktor ERROR: the model-based bootstrap is not (yet) available ",
+         "for the score test of a glm.", call. = FALSE)
   } else {
     pvalue <- as.numeric(NA)
   }

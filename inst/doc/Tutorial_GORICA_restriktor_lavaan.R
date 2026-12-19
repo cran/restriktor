@@ -3,11 +3,11 @@ knitr::opts_chunk$set(
   warning = FALSE,
   message = FALSE,
   tidy = FALSE,
-  # figuren: leesbaar + responsive
+  # figures: readable + responsive
   fig.width  = 8,
   fig.height = 5,
-  dpi        = 150,
-  fig.retina = 2,
+  dpi        = 96,
+  fig.retina = 1,
   fig.align  = "center",
   out.width  = "100%",
   out.extra  = 'style="height:auto;"'
@@ -115,7 +115,7 @@ HS.model_mgcfa <- '
    speed   ~ c(mean_s_P, mean_s_GW) * 1
 '
 # where below we ensure:
-# intercepts equal across groups $
+# intercepts equal across groups
 # loadings equal across groups: 
 # group.equal = c("intercepts", "loadings")
 # and

@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+
+<meta name="author" content="Leonard Vanbrabant" />
+
+<meta name="date" content="2026-12-18" />
+
+<title>Joint Type A and Type B Testing (Wolak, 1989)</title>
+
+<script>// Pandoc 2.9 adds attributes on both header and div. We remove the former (to
+// be compatible with the behavior of Pandoc < 2.8).
+document.addEventListener('DOMContentLoaded', function(e) {
+  var hs = document.querySelectorAll("div.section[class*='level'] > :first-child");
+  var i, h, a;
+  for (i = 0; i < hs.length; i++) {
+    h = hs[i];
+    if (!/^h[1-6]$/i.test(h.tagName)) continue;  // it should be a header h1-h6
+    a = h.attributes;
+    while (a.length > 0) h.removeAttribute(a[0].name);
+  }
+});
+</script>
+<style type="text/css">
+
+body {
+max-width: 1000px;
+}
+
+div.sourceCode pre > code.sourceCode,
+pre code {
+white-space: pre-wrap;
+overflow-wrap: anywhere;
+}
+div.sourceCode pre > code.sourceCode > span {
+text-indent: -2em;
+padding-left: 2em;
+}
+</style>
+
+<style type="text/css">
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+span.underline{text-decoration: underline;}
+div.column{display: inline-block; vertical-align: top; width: 50%;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+</style>
+
+
+
+<style type="text/css">
+code {
+white-space: pre;
+}
+.sourceCode {
+overflow: visible;
+}
+</style>
+<style type="text/css" data-origin="pandoc">
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+{ counter-reset: source-line 0; }
+pre.numberSource code > span
+{ position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+{ content: counter(source-line);
+position: relative; left: -1em; text-align: right; vertical-align: baseline;
+border: none; display: inline-block;
+-webkit-touch-callout: none; -webkit-user-select: none;
+-khtml-user-select: none; -moz-user-select: none;
+-ms-user-select: none; user-select: none;
+padding: 0 4px; width: 4em;
+color: #aaaaaa;
+}
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
+div.sourceCode
+{ }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ff0000; font-weight: bold; } 
+code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.at { color: #7d9029; } 
+code span.bn { color: #40a070; } 
+code span.bu { color: #008000; } 
+code span.cf { color: #007020; font-weight: bold; } 
+code span.ch { color: #4070a0; } 
+code span.cn { color: #880000; } 
+code span.co { color: #60a0b0; font-style: italic; } 
+code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.do { color: #ba2121; font-style: italic; } 
+code span.dt { color: #902000; } 
+code span.dv { color: #40a070; } 
+code span.er { color: #ff0000; font-weight: bold; } 
+code span.ex { } 
+code span.fl { color: #40a070; } 
+code span.fu { color: #06287e; } 
+code span.im { color: #008000; font-weight: bold; } 
+code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.kw { color: #007020; font-weight: bold; } 
+code span.op { color: #666666; } 
+code span.ot { color: #007020; } 
+code span.pp { color: #bc7a00; } 
+code span.sc { color: #4070a0; } 
+code span.ss { color: #bb6688; } 
+code span.st { color: #4070a0; } 
+code span.va { color: #19177c; } 
+code span.vs { color: #4070a0; } 
+code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } 
+</style>
+<script>
+// apply pandoc div.sourceCode style to pre.sourceCode instead
+(function() {
+  var sheets = document.styleSheets;
+  for (var i = 0; i < sheets.length; i++) {
+    if (sheets[i].ownerNode.dataset["origin"] !== "pandoc") continue;
+    try { var rules = sheets[i].cssRules; } catch (e) { continue; }
+    var j = 0;
+    while (j < rules.length) {
+      var rule = rules[j];
+      // check if there is a div.sourceCode rule
+      if (rule.type !== rule.STYLE_RULE || rule.selectorText !== "div.sourceCode") {
+        j++;
+        continue;
+      }
+      var style = rule.style.cssText;
+      // check if color or background-color is set
+      if (rule.style.color === '' && rule.style.backgroundColor === '') {
+        j++;
+        continue;
+      }
+      // replace div.sourceCode by a pre.sourceCode rule
+      sheets[i].deleteRule(j);
+      sheets[i].insertRule('pre.sourceCode{' + style + '}', j);
+    }
+  }
+})();
+</script>
+
+
+
+
+<style type="text/css">body {
+background-color: #fff;
+margin: 1em auto;
+max-width: 700px;
+overflow: visible;
+padding-left: 2em;
+padding-right: 2em;
+font-family: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+font-size: 14px;
+line-height: 1.35;
+}
+#TOC {
+clear: both;
+margin: 0 0 10px 10px;
+padding: 4px;
+width: 400px;
+border: 1px solid #CCCCCC;
+border-radius: 5px;
+background-color: #f6f6f6;
+font-size: 13px;
+line-height: 1.3;
+}
+#TOC .toctitle {
+font-weight: bold;
+font-size: 15px;
+margin-left: 5px;
+}
+#TOC ul {
+padding-left: 40px;
+margin-left: -1.5em;
+margin-top: 5px;
+margin-bottom: 5px;
+}
+#TOC ul ul {
+margin-left: -2em;
+}
+#TOC li {
+line-height: 16px;
+}
+table {
+margin: 1em auto;
+border-width: 1px;
+border-color: #DDDDDD;
+border-style: outset;
+border-collapse: collapse;
+}
+table th {
+border-width: 2px;
+padding: 5px;
+border-style: inset;
+}
+table td {
+border-width: 1px;
+border-style: inset;
+line-height: 18px;
+padding: 5px 5px;
+}
+table, table th, table td {
+border-left-style: none;
+border-right-style: none;
+}
+table thead, table tr.even {
+background-color: #f7f7f7;
+}
+p {
+margin: 0.5em 0;
+}
+blockquote {
+background-color: #f6f6f6;
+padding: 0.25em 0.75em;
+}
+hr {
+border-style: solid;
+border: none;
+border-top: 1px solid #777;
+margin: 28px 0;
+}
+dl {
+margin-left: 0;
+}
+dl dd {
+margin-bottom: 13px;
+margin-left: 13px;
+}
+dl dt {
+font-weight: bold;
+}
+ul {
+margin-top: 0;
+}
+ul li {
+list-style: circle outside;
+}
+ul ul {
+margin-bottom: 0;
+}
+pre, code {
+background-color: #f7f7f7;
+border-radius: 3px;
+color: #333;
+white-space: pre-wrap; 
+}
+pre {
+border-radius: 3px;
+margin: 5px 0px 10px 0px;
+padding: 10px;
+}
+pre:not([class]) {
+background-color: #f7f7f7;
+}
+code {
+font-family: Consolas, Monaco, 'Courier New', monospace;
+font-size: 85%;
+}
+p > code, li > code {
+padding: 2px 0px;
+}
+div.figure {
+text-align: center;
+}
+img {
+background-color: #FFFFFF;
+padding: 2px;
+border: 1px solid #DDDDDD;
+border-radius: 3px;
+border: 1px solid #CCCCCC;
+margin: 0 5px;
+}
+h1 {
+margin-top: 0;
+font-size: 35px;
+line-height: 40px;
+}
+h2 {
+border-bottom: 4px solid #f7f7f7;
+padding-top: 10px;
+padding-bottom: 2px;
+font-size: 145%;
+}
+h3 {
+border-bottom: 2px solid #f7f7f7;
+padding-top: 10px;
+font-size: 120%;
+}
+h4 {
+border-bottom: 1px solid #f7f7f7;
+margin-left: 8px;
+font-size: 105%;
+}
+h5, h6 {
+border-bottom: 1px solid #ccc;
+font-size: 105%;
+}
+a {
+color: #0033dd;
+text-decoration: none;
+}
+a:hover {
+color: #6666ff; }
+a:visited {
+color: #800080; }
+a:visited:hover {
+color: #BB00BB; }
+a[href^="http:"] {
+text-decoration: underline; }
+a[href^="https:"] {
+text-decoration: underline; }
+
+code > span.kw { color: #555; font-weight: bold; } 
+code > span.dt { color: #902000; } 
+code > span.dv { color: #40a070; } 
+code > span.bn { color: #d14; } 
+code > span.fl { color: #d14; } 
+code > span.ch { color: #d14; } 
+code > span.st { color: #d14; } 
+code > span.co { color: #888888; font-style: italic; } 
+code > span.ot { color: #007020; } 
+code > span.al { color: #ff0000; font-weight: bold; } 
+code > span.fu { color: #900; font-weight: bold; } 
+code > span.er { color: #a61717; background-color: #e3d2d2; } 
+</style>
+
+
+
+
+</head>
+
+<body>
+
+
+
+
+<h1 class="title toc-ignore">Joint Type A and Type B Testing (Wolak,
+1989)</h1>
+<h4 class="author">Leonard Vanbrabant</h4>
+<h4 class="date">2026-12-18</h4>
+
+
+<div id="TOC">
+<ul>
+<li><a href="#when-do-you-need-a-joint-test" id="toc-when-do-you-need-a-joint-test"><span class="toc-section-number">1</span> When do you need a joint
+test?</a></li>
+<li><a href="#example-ordered-group-means" id="toc-example-ordered-group-means"><span class="toc-section-number">2</span> Example: ordered group
+means</a></li>
+<li><a href="#why-the-product-of-two-p-values-is-wrong" id="toc-why-the-product-of-two-p-values-is-wrong"><span class="toc-section-number">3</span> Why the product of two p-values is
+wrong</a></li>
+<li><a href="#references" id="toc-references"><span class="toc-section-number">4</span> References</a></li>
+</ul>
+</div>
+
+<div id="when-do-you-need-a-joint-test" class="section level1" number="1">
+<h1><span class="header-section-number">1</span> When do you need a
+joint test?</h1>
+<p>A common research claim with order restrictions is: <em>“there is
+demonstrable development in the predicted direction”</em>. With
+<code>iht()</code> this claim rests on <strong>two</strong> hypothesis
+tests for the same set of restrictions <span class="math inline">\(R\theta \ge rhs\)</span>:</p>
+<ul>
+<li><strong>Type A</strong> — H0: <span class="math inline">\(R\theta =
+rhs\)</span> vs. HA: <span class="math inline">\(R\theta \ge
+rhs\)</span>. Rejecting H0 shows there is <em>some</em> effect in the
+restricted direction. The test statistic is <span class="math inline">\(T_A = (\tilde{\theta} - \bar{\theta})&#39;
+\Sigma^{-1} (\tilde{\theta} - \bar{\theta})\)</span> (EI), the distance
+between the equality-restricted and the order-restricted estimate.</li>
+<li><strong>Type B</strong> — H0: <span class="math inline">\(R\theta
+\ge rhs\)</span> vs. an unrestricted alternative. <em>Not</em> rejecting
+H0 shows the data do not contradict the predicted direction. The test
+statistic is <span class="math inline">\(T_B = (\hat{\theta} -
+\tilde{\theta})&#39;
+\Sigma^{-1} (\hat{\theta} - \tilde{\theta})\)</span> (IU), the distance
+between the unrestricted and the order-restricted estimate.</li>
+</ul>
+<p>The substantive conclusion “development in the predicted direction”
+requires type A to reject <em>and</em> type B not to reject — a
+statement about the <strong>pair</strong> of outcomes. Reporting two
+separate p-values does not quantify how likely that pair is under the
+shared null hypothesis, and multiplying the two marginal levels (<span class="math inline">\(\alpha_A \cdot \alpha_B\)</span>) is wrong: the
+two statistics are computed from the same data and are
+<em>dependent</em>.</p>
+<p>Wolak (1989, Theorem 1) derived the joint distribution of <span class="math inline">\((T_B, T_A)\)</span> under the least favorable null
+configuration <span class="math inline">\(R\theta = rhs\)</span>, which
+both hypotheses share:</p>
+<p><span class="math display">\[
+\Pr[T_B \ge c_1,\; T_A \ge c_2] \;=\; \sum_{k=0}^{L} w(L, k, \Omega)\,
+\Pr[\chi^2_{q-k} \ge c_1]\, \Pr[\chi^2_k \ge c_2],
+\]</span></p>
+<p>where <span class="math inline">\(q\)</span> is the total number of
+constraints, <span class="math inline">\(L\)</span> the number of
+inequality constraints, and <span class="math inline">\(w(L, k,
+\Omega)\)</span> the chi-bar-square weights that restriktor already uses
+for the marginal p-values. Conditional on <span class="math inline">\(k\)</span> the two statistics are independent, but
+marginally they are not. For linear models with an estimated error
+variance, both statistics share the same variance estimate and the exact
+finite-sample version replaces the chi-square tails by an F-type mixture
+(Wolak, 1987); <code>iht_joint()</code> uses that version, consistent
+with the marginal p-values of <code>iht()</code>.</p>
+</div>
+<div id="example-ordered-group-means" class="section level1" number="2">
+<h1><span class="header-section-number">2</span> Example: ordered group
+means</h1>
+<p>The <code>ZelazoKolb1972</code> data contain ages (in months) at
+which infants started to walk. The hypothesis is that walking exercises
+do not <em>increase</em> the mean age: active exercises should give the
+lowest mean age, no exercises the highest.</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a>DATA <span class="ot">&lt;-</span> <span class="fu">subset</span>(ZelazoKolb1972, Group <span class="sc">!=</span> <span class="st">&quot;Control&quot;</span>)</span>
+<span id="cb1-2"><a href="#cb1-2" tabindex="-1"></a>fit.lm <span class="ot">&lt;-</span> <span class="fu">lm</span>(Age <span class="sc">~</span> <span class="sc">-</span><span class="dv">1</span> <span class="sc">+</span> Group, <span class="at">data =</span> DATA)</span>
+<span id="cb1-3"><a href="#cb1-3" tabindex="-1"></a><span class="fu">coef</span>(fit.lm)</span></code></pre></div>
+<pre><code>##  GroupActive      GroupNo GroupPassive 
+##       10.125       12.350       11.375</code></pre>
+<p>The predicted order is a set of sign restrictions on differences:</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a>myConstraints <span class="ot">&lt;-</span> <span class="st">&#39; GroupActive &lt; GroupPassive &lt; GroupNo &#39;</span></span>
+<span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a>out <span class="ot">&lt;-</span> <span class="fu">iht_joint</span>(fit.lm, <span class="at">constraints =</span> myConstraints)</span>
+<span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a>out</span></code></pre></div>
+<pre><code>## 
+## restriktor (0.7): joint restricted hypothesis test (Wolak, 1989, Theorem 1):
+## 
+## Multiple R-squared remains 0.985 
+## 
+## Constraint matrix:
+##    GroupActive GroupNo GroupPassive    op rhs active
+## 1:          -1       0            1    &gt;=   0     no
+## 2:           0       1           -1    &gt;=   0     no
+## 
+## 
+## Type A test: H0: all restrictions are equalities (==) 
+##          vs. HA: at least one inequality restriction is strictly true (&gt;)
+##        F-test statistic: 5.9780,   marginal p-value: 0.0283
+## 
+## Type B test: H0: all restrictions hold in the population 
+##          vs. HA: at least one restriction is violated
+##        F-test statistic: 0.0000,   marginal p-value: 1.0000
+## 
+## Joint tail probability under H0: Rb = r (least favorable null):
+##         Pr[Type B &gt;= 0.0000, Type A &gt;= 5.9780] = 0.0283
+##         (mixture of products of F-distributions with a shared
+##          denominator on 14 residual degrees of freedom)
+## 
+## Decision rule at alpha = 0.05:
+##         Rb &gt;= r and Rb != r: the order-constrained hypothesis is supported
+##         (type A rejected, type B not rejected).</code></pre>
+<p>The output shows the two marginal tests (identical to
+<code>iht(..., type = &quot;A&quot;)</code> and
+<code>iht(..., type = &quot;B&quot;)</code>), the joint tail probability <span class="math inline">\(\Pr[T_B \ge t_B, T_A \ge t_A]\)</span> under the
+shared null, and the combined decision at the chosen
+<code>alpha</code>:</p>
+<ul>
+<li>region <strong>(a)</strong>: type A does not reject — H0: <span class="math inline">\(R\theta = rhs\)</span> is retained;</li>
+<li>region <strong>(b)</strong>: type A rejects, type B does not —
+support for <span class="math inline">\(R\theta \ge rhs\)</span> with
+<span class="math inline">\(R\theta \ne rhs\)</span>: “development in
+the predicted direction”;</li>
+<li>region <strong>(c)</strong>: type B rejects — the order restrictions
+themselves are rejected.</li>
+</ul>
+<p>The joint tail probability is the single number that expresses how
+exceptional the observed <em>pair</em> of statistics is if in truth
+<span class="math inline">\(R\theta = rhs\)</span>: it replaces the
+informal combination of two separate p-values with one statistically
+correct measure.</p>
+</div>
+<div id="why-the-product-of-two-p-values-is-wrong" class="section level1" number="3">
+<h1><span class="header-section-number">3</span> Why the product of two
+p-values is wrong</h1>
+<p>The dependence between <span class="math inline">\(T_A\)</span> and
+<span class="math inline">\(T_B\)</span> makes the naive product of
+marginal levels systematically wrong. A small numerical demonstration
+with the components of the Wolak formula:</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a>fit.con <span class="ot">&lt;-</span> <span class="fu">restriktor</span>(fit.lm, <span class="at">constraints =</span> myConstraints)</span>
+<span id="cb5-2"><a href="#cb5-2" tabindex="-1"></a>wt <span class="ot">&lt;-</span> <span class="fu">iht_joint</span>(fit.con)<span class="sc">$</span>wt.bar    <span class="co"># chi-bar-square weights</span></span>
+<span id="cb5-3"><a href="#cb5-3" tabindex="-1"></a>q  <span class="ot">&lt;-</span> <span class="fu">nrow</span>(fit.con<span class="sc">$</span>constraints)    <span class="co"># number of constraints</span></span>
+<span id="cb5-4"><a href="#cb5-4" tabindex="-1"></a>df2 <span class="ot">&lt;-</span> fit.con<span class="sc">$</span>df.residual</span>
+<span id="cb5-5"><a href="#cb5-5" tabindex="-1"></a></span>
+<span id="cb5-6"><a href="#cb5-6" tabindex="-1"></a><span class="co"># marginal 5% critical values for both tests: setting one argument of</span></span>
+<span id="cb5-7"><a href="#cb5-7" tabindex="-1"></a><span class="co"># pfbar_joint() to 0 gives the marginal tail probability of the other test</span></span>
+<span id="cb5-8"><a href="#cb5-8" tabindex="-1"></a>cA <span class="ot">&lt;-</span> <span class="fu">uniroot</span>(<span class="cf">function</span>(c) {</span>
+<span id="cb5-9"><a href="#cb5-9" tabindex="-1"></a>  <span class="fu">pfbar_joint</span>(<span class="dv">0</span>, c, <span class="at">df_total =</span> q, <span class="at">df2 =</span> df2, <span class="at">wt.bar =</span> wt) <span class="sc">-</span> <span class="fl">0.05</span></span>
+<span id="cb5-10"><a href="#cb5-10" tabindex="-1"></a>}, <span class="fu">c</span>(<span class="fl">1e-8</span>, <span class="dv">500</span>))<span class="sc">$</span>root</span>
+<span id="cb5-11"><a href="#cb5-11" tabindex="-1"></a>cB <span class="ot">&lt;-</span> <span class="fu">uniroot</span>(<span class="cf">function</span>(c) {</span>
+<span id="cb5-12"><a href="#cb5-12" tabindex="-1"></a>  <span class="fu">pfbar_joint</span>(c, <span class="dv">0</span>, <span class="at">df_total =</span> q, <span class="at">df2 =</span> df2, <span class="at">wt.bar =</span> wt) <span class="sc">-</span> <span class="fl">0.05</span></span>
+<span id="cb5-13"><a href="#cb5-13" tabindex="-1"></a>}, <span class="fu">c</span>(<span class="fl">1e-8</span>, <span class="dv">500</span>))<span class="sc">$</span>root</span>
+<span id="cb5-14"><a href="#cb5-14" tabindex="-1"></a></span>
+<span id="cb5-15"><a href="#cb5-15" tabindex="-1"></a><span class="co"># joint probability of exceeding BOTH critical values under Rb = r:</span></span>
+<span id="cb5-16"><a href="#cb5-16" tabindex="-1"></a><span class="fu">pfbar_joint</span>(cB, cA, <span class="at">df_total =</span> q, <span class="at">df2 =</span> df2, <span class="at">wt.bar =</span> wt)</span></code></pre></div>
+<pre><code>## [1] 0.001765961</code></pre>
+<div class="sourceCode" id="cb7"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" tabindex="-1"></a><span class="co"># the naive product suggests:</span></span>
+<span id="cb7-2"><a href="#cb7-2" tabindex="-1"></a><span class="fl">0.05</span> <span class="sc">*</span> <span class="fl">0.05</span></span></code></pre></div>
+<pre><code>## [1] 0.0025</code></pre>
+<p>The exact joint probability differs clearly from <span class="math inline">\(0.05^2 = 0.0025\)</span>. The reason is visible in
+the Wolak formula: conditional on <span class="math inline">\(k\)</span>, large values of <span class="math inline">\(T_A\)</span> (which favor <span class="math inline">\(\chi^2_k\)</span> components with large <span class="math inline">\(k\)</span>) go together with <em>small</em> values
+of <span class="math inline">\(T_B\)</span> (which then has few degrees
+of freedom left, <span class="math inline">\(\chi^2_{q-k}\)</span>), so
+the two statistics are negatively related under the null. Treating them
+as independent misstates the probability that both statistics are large
+at the same time. Note that this is not the probability of the combined
+claim “type A rejects and type B does not” (region (b)); under <span class="math inline">\(R\theta = rhs\)</span> that probability follows
+from the same formula as <span class="math inline">\(\Pr[T_A \ge c_A] -
+\Pr[T_B \ge c_B,\; T_A \ge c_A]\)</span>.</p>
+</div>
+<div id="references" class="section level1" number="4">
+<h1><span class="header-section-number">4</span> References</h1>
+<p>Kudo, A. (1963). A multivariate analogue of the one-sided test.
+<em>Biometrika</em>, 50, 403–418.</p>
+<p>Silvapulle, M.J., and Sen, P.K. (2005). <em>Constrained Statistical
+Inference</em>. Wiley, New York.</p>
+<p>Wolak, F. (1987). An exact test for multiple inequality and equality
+constraints in the linear regression model. <em>Journal of the American
+Statistical Association</em>, 82, 782–793.</p>
+<p>Wolak, F. (1989). Local and global testing of linear and nonlinear
+inequality constraints in nonlinear econometric models. <em>Journal of
+Econometrics</em>, 41, 205–235.</p>
+</div>
+
+
+
+<!-- code folding -->
+
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    script.src  = "https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML";
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+
+</body>
+</html>
